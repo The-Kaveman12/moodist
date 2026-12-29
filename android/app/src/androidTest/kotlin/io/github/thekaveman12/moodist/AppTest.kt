@@ -87,7 +87,12 @@ class AppTest {
         return nodes.mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-            val clipped = layouts.any { it.hasVisualOverflow && it.layoutInput.overflow != TextOverflow.Ellipsis }
+            val clipped = layouts.any { layout ->
+                val text = layout.multiParagraph
+                val widest = (0 until text.lineCount).maxOfOrNull { text.getLineWidth(it) } ?: 0f
+                layout.layoutInput.overflow != TextOverflow.Ellipsis && node.size.width > 0 &&
+                    (text.didExceedMaxLines || text.height > node.size.height + 2 || widest > node.size.width + 2)
+            }
             val bounds = node.touchBoundsInRoot
             val small = SemanticsActions.OnClick in node.config && SemanticsProperties.Disabled !in node.config &&
                 node.size.height > 0 && minOf(bounds.width, bounds.height) < 40 * density - 1 &&

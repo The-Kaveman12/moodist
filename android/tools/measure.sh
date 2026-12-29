@@ -42,8 +42,8 @@ play() { # selected sounds as json
   adb shell "mkdir -p /data/data/$APP/shared_prefs"
   printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="sounds">%s</string><string name="settings">{&quot;askedForNotifications&quot;:true}</string></map>\n' \
     "$(echo "$1" | sed 's/"/\&quot;/g')" > /tmp/moodist.xml
-  adb push /tmp/moodist.xml /data/data/$APP/shared_prefs/moodist.xml >/dev/null
-  adb shell "chown -R \$(stat -c %u:%g /data/data/$APP) /data/data/$APP/shared_prefs; restorecon -R /data/data/$APP"
+  adb push /tmp/moodist.xml /data/data/$APP/shared_prefs/moodist.xml >/dev/null 2>&1
+  adb shell "chown -R \$(stat -c %u:%g /data/data/$APP) /data/data/$APP/shared_prefs; restorecon -R /data/data/$APP" >/dev/null 2>&1
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 2
   adb shell am start-foreground-service -n $APP/.playback.PlaybackService -a $APP.PLAY >/dev/null
@@ -56,10 +56,12 @@ measure() {
   sleep "$SECONDS_MEASURED"
   after=($(usage "$pid")); threads "$pid" > /tmp/after
   echo "$name cpu_percent $(awk "BEGIN {print (${after[0]} - ${before[0]}) / $SECONDS_MEASURED}")" \
-    "wakeups_per_s $(awk "BEGIN {print (${after[1]} - ${before[1]}) / $SECONDS_MEASURED}")"
-  awk 'NR==FNR {w[$1]+=$2; c[$1]+=$3+$4; next} {W[$1]+=$2; C[$1]+=$3+$4} END {for (t in W) if (W[t]-w[t] > 5) print "    " t, "wakeups", W[t]-w[t], "ticks", C[t]-c[t]}' /tmp/before /tmp/after | sort -k3 -nr | head -8
+    "thread_switches_per_s $(awk "BEGIN {print (${after[1]} - ${before[1]}) / $SECONDS_MEASURED}")"
+  awk 'NR==FNR {w[$1]+=$2; c[$1]+=$3+$4; next} {W[$1]+=$2; C[$1]+=$3+$4} END {for (t in W) if (W[t]-w[t] > 5) print "    " t, "switches", W[t]-w[t], "ticks", C[t]-c[t]}' /tmp/before /tmp/after | sort -k3 -nr | head -8
   adb shell dumpsys meminfo $APP | awk -v n="$name" '/TOTAL PSS/ {print n, "pss_mb", int($3/1000)}'
-  adb shell dumpsys media.audio_flinger | grep -c "$pid" >/dev/null
+  # How often the mixer has to wake up: the share of 50 ms windows in which it ran at all.
+  adb shell "T=\$(grep -l moodist-mixer /proc/$pid/task/*/comm 2>/dev/null | head -1 | cut -d/ -f5); [ -n \"\$T\" ] && for i in \$(seq 1 400); do cat /proc/$pid/task/\$T/schedstat; usleep 50000; done" |
+    tr -d '\r' | awk -v n="$name" 'NR>1 {t++; if ($3 != last) {a++; if (!on) bursts++; on=1} else on=0} {last=$3} END {if (t) print n, "mixer_active_windows_percent", int(100*a/t), "separate_bursts", bursts+0, "in", t, "windows"}'
 }
 
 ONE='{"river":{"selected":true}}'
