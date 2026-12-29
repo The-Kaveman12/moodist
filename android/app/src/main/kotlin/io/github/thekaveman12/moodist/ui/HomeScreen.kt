@@ -440,12 +440,13 @@ private fun SwellButton(sound: Sound, on: Boolean, onClick: () -> Unit) {
 private fun Modifier.stripes(color: Color) = drawWithCache {
     val gap = 6.dp.toPx() * 1.414f
     val stroke = 1.dp.toPx()
+    val (width, height) = size
     val points = buildList {
         var x = 0f
-        while (x < size.width + size.height) {
+        while (x < width + height) {
             // Cut to the card's edge here, so that drawing needs no clipping.
-            val top = if (x > size.width) x - size.width else 0f
-            val bottom = if (x < size.height) x else size.height
+            val top = if (x > width) x - width else 0f
+            val bottom = if (x < height) x else height
             add(Offset(x - top, top))
             add(Offset(x - bottom, bottom))
             x += gap
