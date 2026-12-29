@@ -48,6 +48,13 @@ play() { # selected sounds as json
   adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 2
   adb shell am start-foreground-service -n $APP/.playback.PlaybackService -a $APP.PLAY >/dev/null
   sleep 3
+  if [ "$1" != '{}' ] && ! adb shell "cat /proc/\$(pidof $APP)/task/*/comm" | grep -q moodist-mixer; then
+    echo "!!! nothing is playing"
+    adb shell "ls -lanZ /data/data/$APP /data/data/$APP/shared_prefs; head -c 600 /data/data/$APP/shared_prefs/moodist.xml"
+    adb shell dumpsys audio | grep -iE -A12 'Focus stack|focus commands' | tail -30
+    adb shell dumpsys activity services $APP | grep -E 'ServiceRecord|isForeground|startRequested|createTime' | head
+    adb logcat -d | grep -iE "moodist|avc: .*$APP|MediaFocus" | tail -40
+  fi
 }
 measure() {
   local name=$1 pid before after

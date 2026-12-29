@@ -16,8 +16,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: 1-fixed, ref: 9517b08 }
-          - { name: 2-performance, ref: f7ee9d7 }
           - { name: 3-battery, ref: '' }
     steps:
       - uses: actions/checkout@v6
@@ -53,4 +51,4 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: false
-          script: for apk in apks/*.apk; do echo "=== $apk"; SECONDS_MEASURED=40 bash android/tools/measure.sh $apk; done
+          script: for n in 1 2; do SECONDS_MEASURED=5 bash android/tools/measure.sh apks/3-battery.apk; done
