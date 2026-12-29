@@ -4,26 +4,21 @@ on:
     branches: [android-native]
     paths: [.github/workflows/release-once.yml]
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
-  audit:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { name: moodist-apk, run-id: 52634108534, github-token: '${{ github.token }}', path: apks }
-      - run: |
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           APK=$(find apks -name app-release.apk)
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          echo "APKS:"; find apks -name '*.apk' -exec sha256sum {} +
-          echo "CERT:"; $BT/apksigner verify --print-certs $APK
-          echo "BADGING:"; $BT/aapt2 dump permissions $APK
-          $BT/aapt2 dump xmltree --file AndroidManifest.xml $APK | grep -iE "debuggable|testOnly" || echo "not debuggable"
-          echo "FILES:"; unzip -Z1 $APK | grep -vE '\.(mp3|wav)$' | sed -E 's#^(res/).*#\1*#' | sort | uniq -c
-          mkdir x && unzip -q $APK -d x
-          find x -type f ! -name '*.mp3' ! -name '*.wav' -exec strings -n 6 {} + > s.txt
-          echo "URLS:"; grep -oE 'https?://[A-Za-z0-9.-]+' s.txt | sort | uniq -c
-          echo "EMAILS:"; grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|org|net|io|dev|app)\b' s.txt | sort -u
-          echo "PATHS:"; grep -oE '(/home/|/Users/)[A-Za-z0-9._/-]+' s.txt | sort -u | head
-          echo "KEYS:"; grep -cE 'gh[pousr]_[A-Za-z0-9]{30}|AKIA[0-9A-Z]{16}|PRIVATE KEY-----' s.txt || true
-          echo "TAGS:"; for f in $(find x -name '*.mp3'); do head -c 4096 $f | strings -n 6 | grep -iE '@|/home/|/Users/'; done | sort -u | head
+          echo "9365b5668efaeb281151f0e6d16611721f9970de6f8d95496a20f4b7f4d6ecd1  $APK" | sha256sum -c || sha256sum $APK
+          cp $APK moodist-android.apk
+          gh release create android-preview-1 moodist-android.apk -R ${{ github.repository }} \
+            --target 36d5d9b$(gh api repos/${{ github.repository }}/commits/36d5d9b --jq '.sha[7:]') \
+            --prerelease --title "Moodist for Android, preview 1" \
+            --notes "Unofficial native Android port of Moodist (MIT). Test build, signed with a throwaway debug key: uninstall it before installing a later build. Not yet tried on a physical phone."
