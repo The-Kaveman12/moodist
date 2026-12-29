@@ -27,7 +27,9 @@ import io.github.thekaveman12.moodist.ui.MoodistTheme
 import io.github.thekaveman12.moodist.ui.SheetKind
 import io.github.thekaveman12.moodist.ui.UiState
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -43,8 +45,9 @@ class MainActivity : ComponentActivity() {
         askForNotificationsWhenNeeded()
 
         setContent {
-            val settings by container.settings.state.collectAsStateWithLifecycle()
-            val dark = when (settings.theme) {
+            val theme by remember { container.settings.state.map { it.theme }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(remember { container.settings.value.theme })
+            val dark = when (theme) {
                 ThemeMode.System -> isSystemInDarkTheme()
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true

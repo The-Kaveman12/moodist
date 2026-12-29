@@ -44,6 +44,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,7 +56,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -76,11 +77,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.thekaveman12.moodist.AppContainer
 import io.github.thekaveman12.moodist.R
+import io.github.thekaveman12.moodist.data.MixState
+import io.github.thekaveman12.moodist.data.MixStore
 import io.github.thekaveman12.moodist.data.Sound
 import io.github.thekaveman12.moodist.data.SoundCatalog
 import io.github.thekaveman12.moodist.data.SoundCategory
 import io.github.thekaveman12.moodist.data.SoundSetting
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
@@ -89,9 +94,12 @@ private const val FAVORITES = "favorites"
 
 @Composable
 fun HomeScreen(app: AppContainer, ui: UiState) {
-    val mix by app.mix.state.collectAsStateWithLifecycle()
-    val settings by app.settings.state.collectAsStateWithLifecycle()
-    val loading by app.loadingSounds.collectAsStateWithLifecycle()
+    // These change with every step of a slider. They're read only in the smallest pieces that need them,
+    // so moving one slider redraws one card and not the whole screen.
+    val mix = app.mix.state.collectAsStateWithLifecycle()
+    val loading = app.loadingSounds.collectAsStateWithLifecycle()
+    val expanded by remember { app.settings.state.map { it.expandedCategories }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(remember { app.settings.value.expandedCategories })
     val grid = rememberLazyGridState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -102,7 +110,7 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
         }
     }
 
-    val favorites = mix.favorites
+    val favorites by remember { derivedStateOf { mix.value.favorites } }
     val categories = remember(favorites) {
         if (favorites.isEmpty()) SoundCatalog.categories
         else listOf(
@@ -122,10 +130,13 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
         ) {
             item("hero", { GridItemSpan(maxLineSpan) }, "hero") { Hero(side) }
             item("controls", { GridItemSpan(maxLineSpan) }, "controls") {
+                val playing by remember { derivedStateOf { mix.value.playing } }
+                val hasSelection by remember { derivedStateOf { mix.value.hasSelection } }
+                val canUndo by remember { derivedStateOf { mix.value.undo != null } }
                 MixControls(
-                    playing = mix.playing,
-                    hasSelection = mix.hasSelection,
-                    canUndo = mix.undo != null,
+                    playing = playing,
+                    hasSelection = hasSelection,
+                    canUndo = canUndo,
                     onToggle = { ui.togglePlay(app.mix) },
                     onSave = { ui.open(SheetKind.Presets) },
                     onClear = app.mix::clear,
@@ -136,9 +147,9 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
             for (category in categories) {
                 category(
                     category = category,
-                    expanded = category.id in settings.expandedCategories,
-                    setting = { mix[it] },
-                    loading = { it in loading },
+                    expanded = category.id in expanded,
+                    mix = mix,
+                    loading = loading,
                     app = app,
                 )
             }
@@ -164,9 +175,10 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
             AnimatedVisibility(scrolled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RoundButton(R.drawable.ic_arrow_up, "Scroll to top") { scope.launch { grid.animateScrollToItem(0) } }
+                    val playing by remember { derivedStateOf { mix.value.playing } }
                     RoundButton(
-                        if (mix.playing) R.drawable.ic_pause else R.drawable.ic_play,
-                        if (mix.playing) "Pause mix" else "Play mix",
+                        if (playing) R.drawable.ic_pause else R.drawable.ic_play,
+                        if (playing) "Pause mix" else "Play mix",
                     ) { ui.togglePlay(app.mix) }
                 }
             }
@@ -192,25 +204,23 @@ private fun LazyGridState.isScrolledPastHero(): Boolean {
 private fun LazyGridScope.category(
     category: SoundCategory,
     expanded: Boolean,
-    setting: (String) -> SoundSetting,
-    loading: (String) -> Boolean,
+    mix: State<MixState>,
+    loading: State<Set<String>>,
     app: AppContainer,
 ) {
     val id = category.id
     item("$id-title", { GridItemSpan(maxLineSpan) }, "title") { CategoryTitle(category) }
     val visible = if (expanded) category.sounds else category.sounds.take(VISIBLE_SOUNDS)
     items(visible, { "$id/${it.id}" }, contentType = { "sound" }) { sound ->
-        SoundCard(
-            sound = sound,
-            setting = setting(sound.id),
-            loading = loading(sound.id),
-            app = app,
-            modifier = Modifier.animateItem(),
-        )
+        val setting by remember(sound.id) { derivedStateOf { mix.value[sound.id] } }
+        val isLoading by remember(sound.id) { derivedStateOf { sound.id in loading.value } }
+        SoundCard(sound, setting, isLoading, app.mix, Modifier.animateItem())
     }
     if (category.sounds.size > VISIBLE_SOUNDS) {
         item("$id-more", { GridItemSpan(maxLineSpan) }, "more") {
-            val hiddenSelection = !expanded && category.sounds.drop(VISIBLE_SOUNDS).any { setting(it.id).selected }
+            val hiddenSelection by remember(category, expanded) {
+                derivedStateOf { !expanded && category.sounds.drop(VISIBLE_SOUNDS).any { mix.value[it.id].selected } }
+            }
             Box(Modifier.fillMaxWidth().padding(top = 10.dp), Alignment.Center) {
                 Row(
                     Modifier
@@ -342,7 +352,7 @@ private fun CategoryTitle(category: SoundCategory) {
 }
 
 @Composable
-private fun SoundCard(sound: Sound, setting: SoundSetting, loading: Boolean, app: AppContainer, modifier: Modifier = Modifier) {
+private fun SoundCard(sound: Sound, setting: SoundSetting, loading: Boolean, mix: MixStore, modifier: Modifier = Modifier) {
     val colors = Mood.colors
     val selected = setting.selected
     val background by animateColorAsState(if (selected) colors.surface else colors.background, label = "card")
@@ -352,7 +362,7 @@ private fun SoundCard(sound: Sound, setting: SoundSetting, loading: Boolean, app
             .height(96.dp)
             .background(background)
             .border(1.dp, if (selected) colors.selectedBorder else colors.border)
-            .clickable { app.mix.toggle(sound.id) }
+            .clickable { mix.toggle(sound.id) }
             .semantics {
                 role = Role.Button
                 this.selected = selected
@@ -383,7 +393,7 @@ private fun SoundCard(sound: Sound, setting: SoundSetting, loading: Boolean, app
                 SmallIconButton(
                     if (setting.favorite) R.drawable.ic_heart_filled else R.drawable.ic_heart,
                     if (setting.favorite) "Remove ${sound.label} from favorites" else "Add ${sound.label} to favorites",
-                    { app.mix.toggleFavorite(sound.id) },
+                    { mix.toggleFavorite(sound.id) },
                     Modifier.height(40.dp),
                     tint = if (setting.favorite) colors.foreground else colors.subtler,
                 )
@@ -391,12 +401,12 @@ private fun SoundCard(sound: Sound, setting: SoundSetting, loading: Boolean, app
             Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 ThinSlider(
                     setting.volume,
-                    { app.mix.setVolume(sound.id, it) },
+                    { mix.setVolume(sound.id, it) },
                     "${sound.label} volume",
                     Modifier.weight(1f).height(40.dp),
                     enabled = selected,
                 )
-                if (selected) SwellButton(sound, setting.swelling) { app.mix.toggleSwell(sound.id) }
+                if (selected) SwellButton(sound, setting.swelling) { mix.toggleSwell(sound.id) }
             }
         }
     }
@@ -430,14 +440,19 @@ private fun SwellButton(sound: Sound, on: Boolean, onClick: () -> Unit) {
 private fun Modifier.stripes(color: Color) = drawWithCache {
     val gap = 6.dp.toPx() * 1.414f
     val stroke = 1.dp.toPx()
-    onDrawBehind {
-        clipRect {
-            var x = 0f
-            while (x < size.width + size.height) {
-                drawLine(color, Offset(x, 0f), Offset(x - size.height, size.height), stroke)
-                x += gap
-            }
+    val points = buildList {
+        var x = 0f
+        while (x < size.width + size.height) {
+            // Cut to the card's edge here, so that drawing needs no clipping.
+            val top = if (x > size.width) x - size.width else 0f
+            val bottom = if (x < size.height) x else size.height
+            add(Offset(x - top, top))
+            add(Offset(x - bottom, bottom))
+            x += gap
         }
+    }
+    onDrawBehind {
+        drawPoints(points, PointMode.Lines, color, stroke)
         drawLine(color, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
     }
 }

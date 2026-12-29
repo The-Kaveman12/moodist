@@ -1,9 +1,10 @@
 // Writes the launcher foreground and notification icon from public/logo.svg.
 const fs = require('fs');
 const path = require('path');
+const { normalizePath } = require('./generate-icons.cjs');
 const root = path.join(__dirname, '..');
 const svg = fs.readFileSync(path.join(root, '../public/logo.svg'), 'utf8');
-const d = /\sd="([^"]+)"/.exec(svg)[1];
+const d = normalizePath(/\sd="([^"]+)"/.exec(svg)[1], 1);
 const vector = (dp, size, scale, color) => {
   const offset = (size - 200 * scale) / 2;
   return `<vector xmlns:android="http://schemas.android.com/apk/res/android"

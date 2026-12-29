@@ -16,6 +16,9 @@ class LoopVoice(private val loop: PcmLoop, outputRate: Int) : Voice {
     private val table = if (loop.sampleRate == outputRate) null else ResamplerTable.get(loop.sampleRate, outputRate)
     private var input = ShortArray(0)
 
+    /** The same samples as floats, for the filter. Converting them once is cheaper than once per tap. */
+    private var history = FloatArray(0)
+
     /** Input frames kept from the previous call: the filter looks back that far. */
     private var kept = 0
     private var phase = 0
@@ -61,13 +64,17 @@ class LoopVoice(private val loop: PcmLoop, outputRate: Int) : Voice {
         val advanced = phase + frames.toLong() * table.step
         val consumed = (advanced / table.phases).toInt()
         val needed = consumed + taps
-        reserve(needed)
+        if (history.size < needed * channels) history = history.copyOf(needed * channels)
+        val input = history
         if (needed > kept) {
-            loop.read(input, kept, needed - kept)
+            val added = needed - kept
+            reserve(added)
+            loop.read(this.input, 0, added)
+            val samples = this.input
+            val base = kept * channels
+            for (index in 0 until added * channels) input[base + index] = samples[index].toFloat()
             kept = needed
         }
-
-        val input = input
         val coefficients = table.coefficients
         val slope = (endGain - startGain) / frames
         var gain = startGain

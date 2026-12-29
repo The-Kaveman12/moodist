@@ -10,7 +10,12 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,8 +109,12 @@ class RadioPlayer(private val context: Context, private val scope: CoroutineScop
         release()
         mutableState.update { it.copy(connecting = true) }
         val http = DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT)
-        player = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+        // Only MP3 streams are offered. Leaving out video and the other formats makes the app smaller and quicker to start playing.
+        val renderers = RenderersFactory { handler, _, audioListener, _, _ ->
+            arrayOf(MediaCodecAudioRenderer(context, MediaCodecSelector.DEFAULT, handler, audioListener))
+        }
+        val extractors = ExtractorsFactory { arrayOf(Mp3Extractor()) }
+        player = ExoPlayer.Builder(context, renderers, ProgressiveMediaSource.Factory(http, extractors))
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             .apply {

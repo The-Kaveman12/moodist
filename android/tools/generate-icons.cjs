@@ -60,7 +60,7 @@ function treeOf(name) {
 
 const counts = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 /** Re-emits path data with explicit separators: Android can't parse compact arc flags such as "01.5". */
-function normalizePath(d) {
+function normalizePath(d, decimals) {
   let i = 0;
   const parts = [];
   const skip = () => { while (i < d.length && /[\s,]/.test(d[i])) i++; };
@@ -69,7 +69,7 @@ function normalizePath(d) {
     const m = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(d.slice(i));
     if (!m) throw new Error(`Bad path at ${i}: ${d.slice(i, i + 20)}`);
     i += m[0].length;
-    return String(+Number(m[0]).toFixed(4));
+    return String(+Number(m[0]).toFixed(decimals));
   };
   const flag = () => { skip(); return d[i++]; };
   let cmd = '';
@@ -109,6 +109,8 @@ function convert(name) {
   const tree = treeOf(name);
   const [vx, vy, vw, vh] = tree.attr.viewBox.split(/\s+/).map(Number);
   const paths = [];
+  // Finer detail than a few thousandths of the icon can't be seen, and long paths are slow to load.
+  const decimals = Math.max(0, Math.round(Math.log10(5000 / Math.max(vw, vh))));
   const walk = (node, inherited) => {
     const attr = { ...inherited, ...node.attr };
     if (node.tag === 'svg' || node.tag === 'g') { (node.child || []).forEach(c => walk(c, attr)); return; }
@@ -118,7 +120,7 @@ function convert(name) {
     const stroke = own.stroke ? own.stroke !== 'none' : own.fill === 'none' && !!own.strokeWidth;
     const fill = own.fill !== 'none';
     if (!stroke && !fill) return;
-    const lines = [`        android:pathData="${normalizePath(shapeToPath({ tag: node.tag, attr: own }))}"`];
+    const lines = [`        android:pathData="${normalizePath(shapeToPath({ tag: node.tag, attr: own }), decimals)}"`];
     if (fill) lines.push('        android:fillColor="#FFFFFFFF"');
     if (own.fillRule === 'evenodd') lines.push('        android:fillType="evenOdd"');
     if (own.opacity || own.fillOpacity) lines.push(`        android:fillAlpha="${own.opacity || own.fillOpacity}"`);
@@ -145,6 +147,9 @@ ${body}
 </vector>
 `;
 }
+
+module.exports = { normalizePath };
+if (require.main !== module) return;
 
 fs.mkdirSync(out, { recursive: true });
 let failed = 0;
