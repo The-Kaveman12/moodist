@@ -108,9 +108,11 @@ class AppTest {
         }
     }
 
-    private fun openMenu(item: String) {
+    private fun openMenu(item: String, beforeOpening: () -> Unit = {}) {
         compose.onNodeWithContentDescription("Menu").performClick()
-        compose.onNodeWithText(item).performScrollTo().performClick()
+        compose.onNodeWithText(item).performScrollTo()
+        beforeOpening()
+        compose.onNodeWithText(item).performClick()
         compose.waitForIdle()
     }
 
@@ -228,8 +230,7 @@ class AppTest {
         val problems = layoutProblems("home").toMutableList()
         for (panel in panels) {
             // The breathing circle never stops moving, so the test has to step through time itself.
-            compose.mainClock.autoAdvance = panel != "Breathing exercise"
-            openMenu(panel)
+            openMenu(panel) { compose.mainClock.autoAdvance = panel != "Breathing exercise" }
             if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeBy(1_500)
             problems += layoutProblems(panel)
             screenshot("panel-" + panel.lowercase().replace(' ', '-'))
