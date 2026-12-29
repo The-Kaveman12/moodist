@@ -101,35 +101,6 @@ class PlaybackController(
 
     private var sleepJob: Job? = null
 
-    init {
-        scope.launch {
-            combine(mix.state, tones, settings, interrupted, fadeOutMs) { mix, tones, settings, interrupted, fadeOutMs ->
-                engineSpec(mix, tones, settings.soundVolume, interrupted, fadeOutMs)
-            }.distinctUntilChanged().collect { spec ->
-                engine.set(spec)
-                if (spec.playing) holdWakeLock() else if (wakeLock.isHeld) wakeLock.release()
-            }
-        }
-        scope.launch {
-            settings.map { it.radioVolume }.distinctUntilChanged().collect(radio::setVolume)
-        }
-        scope.launch {
-            nowPlaying.map { it.active }.distinctUntilChanged().collect { if (it) onActive() else onInactive() }
-        }
-        scope.launch {
-            engine.failures.collect { id ->
-                val sound = SoundCatalog.byId[id]
-                if (sound == null) {
-                    pauseAll()
-                    mutableMessages.tryEmit("Android couldn't start audio playback.")
-                } else {
-                    if (mix.state.value[id].selected) mix.toggle(id)
-                    mutableMessages.tryEmit("${sound.label} couldn't be played.")
-                }
-            }
-        }
-    }
-
     private fun describe(mix: MixState, tones: Map<ToneKind, ToneSpec>, station: Station?) = NowPlaying(
         active = mix.playing || tones.isNotEmpty() || station != null,
         sounds = if (mix.playing || (tones.isEmpty() && station == null)) {
@@ -283,6 +254,36 @@ class PlaybackController(
     // Released as soon as playback stops, however long it lasts.
     @SuppressLint("WakelockTimeout")
     private fun holdWakeLock() = wakeLock.acquire()
+
+    // Last, because collecting starts right away and uses everything above.
+    init {
+        scope.launch {
+            combine(mix.state, tones, settings, interrupted, fadeOutMs) { mix, tones, settings, interrupted, fadeOutMs ->
+                engineSpec(mix, tones, settings.soundVolume, interrupted, fadeOutMs)
+            }.distinctUntilChanged().collect { spec ->
+                engine.set(spec)
+                if (spec.playing) holdWakeLock() else if (wakeLock.isHeld) wakeLock.release()
+            }
+        }
+        scope.launch {
+            settings.map { it.radioVolume }.distinctUntilChanged().collect(radio::setVolume)
+        }
+        scope.launch {
+            nowPlaying.map { it.active }.distinctUntilChanged().collect { if (it) onActive() else onInactive() }
+        }
+        scope.launch {
+            engine.failures.collect { id ->
+                val sound = SoundCatalog.byId[id]
+                if (sound == null) {
+                    pauseAll()
+                    mutableMessages.tryEmit("Android couldn't start audio playback.")
+                } else {
+                    if (mix.state.value[id].selected) mix.toggle(id)
+                    mutableMessages.tryEmit("${sound.label} couldn't be played.")
+                }
+            }
+        }
+    }
 
     private companion object {
         const val SLEEP_FADE_MS = 1000L
