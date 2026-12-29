@@ -1,0 +1,21 @@
+name: Android
+
+on:
+  push:
+    branches: [android-native]
+    paths: ['android/**', '.github/workflows/android.yml', 'public/sounds/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report toolchain
+        run: |
+          echo "sdk=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          java -version
+          echo "::notice title=probe::platforms $(ls $ANDROID_HOME/platforms | tr '\n' ' ')"
