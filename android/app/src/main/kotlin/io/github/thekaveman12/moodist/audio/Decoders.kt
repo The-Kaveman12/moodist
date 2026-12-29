@@ -6,12 +6,14 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Build
 import java.io.FileInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import java.nio.channels.FileChannel
+import kotlin.math.max
 import kotlin.math.min
 
 fun openLoop(assets: AssetManager, path: String, memory: LoopMemory? = null): PcmLoop =
@@ -82,6 +84,7 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
     private val extractor = MediaExtractor()
     private val codec: MediaCodec
     private val info = MediaCodec.BufferInfo()
+    private var framesPerInput = 1
     private var inputEnded = false
     private var outputEnded = false
     private var outputIndex = -1
@@ -104,7 +107,14 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            created = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            val batching = softwareMp3Decoder()
+            if (batching != null) {
+                created = batching
+                framesPerInput = FRAMES_PER_INPUT
+                format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_FRAME_BYTES * (FRAMES_PER_INPUT + 1))
+            } else {
+                created = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            }
             created.configure(format, null, null, 0)
             created.start()
             codec = created
@@ -172,16 +182,32 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
         while (!inputEnded) {
             val index = codec.dequeueInputBuffer(0)
             if (index < 0) return
-            val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
-            if (size < 0) {
-                inputEnded = true
-                codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            } else {
-                codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
+            val buffer = codec.getInputBuffer(index)!!
+            val time = max(0, extractor.sampleTime)
+            var size = 0
+            var frames = 0
+            while (frames < framesPerInput && (frames == 0 || buffer.capacity() - size >= MAX_FRAME_BYTES)) {
+                val read = extractor.readSampleData(buffer, size)
+                if (read < 0) {
+                    inputEnded = true
+                    break
+                }
+                size += read
+                frames++
                 extractor.advance()
             }
+            codec.queueInputBuffer(index, 0, size, time, if (inputEnded) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
         }
     }
+
+    /**
+     * Android's own software decoder takes several MP3 frames at once. Every exchange with a codec wakes
+     * threads in two processes, so batching saves far more power than the decoding itself costs.
+     * Other makers' decoders may expect single frames, so they get those.
+     */
+    private fun softwareMp3Decoder(): MediaCodec? =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) null
+        else runCatching { MediaCodec.createByCodecName("c2.android.mp3.decoder") }.getOrNull()
 
     private fun releaseOutput() {
         if (outputIndex < 0) return
@@ -206,5 +232,9 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
     private companion object {
         const val WAIT_US = 10_000L
         const val MAX_IDLE = 200
+        const val FRAMES_PER_INPUT = 12
+
+        /** The largest possible MP3 frame. */
+        const val MAX_FRAME_BYTES = 1_441
     }
 }
