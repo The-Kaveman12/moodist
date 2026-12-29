@@ -160,7 +160,7 @@ private fun StartPause(running: Boolean, onClick: () -> Unit, enabled: Boolean =
 
 @Composable
 fun PomodoroTimesSheet(app: AppContainer, ui: UiState) {
-    val saved = app.timers.state.value.pomodoro
+    val saved = remember { app.timers.state.value.pomodoro }
     val texts = remember {
         PomodoroTab.entries.associateWith { mutableStateOf((saved.durationMs(it) / MINUTE_MS).toString()) }
     }
@@ -209,7 +209,7 @@ fun FlowmodoroSheet(app: AppContainer, ui: UiState) {
 
 @Composable
 fun FlowBreakSheet(app: AppContainer, ui: UiState) {
-    val saved = app.timers.state.value.flow.breakPercent
+    val saved = remember { app.timers.state.value.flow.breakPercent }
     var percent by remember { mutableStateOf(saved.toString()) }
     val back = { ui.open(SheetKind.Flowmodoro) }
     Sheet("Break length", back, "As a share of the time you focused, from 10 to 100%.") {

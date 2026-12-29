@@ -10,14 +10,14 @@ data class Sound(
     val label: String,
     /** Path inside the APK's assets. */
     val asset: String,
-    @DrawableRes val icon: Int,
+    @param:DrawableRes val icon: Int,
 )
 
 @Immutable
 data class SoundCategory(
     val id: String,
     val title: String,
-    @DrawableRes val icon: Int,
+    @param:DrawableRes val icon: Int,
     val sounds: List<Sound>,
 )
 
