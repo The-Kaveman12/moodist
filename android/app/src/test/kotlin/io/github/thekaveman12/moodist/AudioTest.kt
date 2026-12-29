@@ -2,6 +2,7 @@ package io.github.thekaveman12.moodist
 
 import io.github.thekaveman12.moodist.audio.BinauralVoice
 import io.github.thekaveman12.moodist.audio.IsochronicVoice
+import io.github.thekaveman12.moodist.audio.LoopMemory
 import io.github.thekaveman12.moodist.audio.LoopVoice
 import io.github.thekaveman12.moodist.audio.Mixer
 import io.github.thekaveman12.moodist.audio.PcmDecoder
@@ -23,7 +24,12 @@ import org.junit.Test
 
 private const val RATE = 48_000
 
-private class FakeDecoder(private val samples: ShortArray, override val sampleRate: Int, override val channels: Int = 1) : PcmDecoder {
+private class FakeDecoder(
+    private val samples: ShortArray,
+    override val sampleRate: Int,
+    override val channels: Int = 1,
+    override val estimatedFrames: Long = samples.size.toLong() / channels,
+) : PcmDecoder {
     private var position = 0
     var passes = 0
     var closed = false
@@ -86,6 +92,39 @@ class AudioTest {
             assertTrue(out[frame * 2] >= 4_999)
             assertTrue(out[frame * 2 + 1] <= -8_999)
         }
+    }
+
+    @Test
+    fun `a loop kept in memory sounds the same as a decoded one`() {
+        val random = kotlin.random.Random(2)
+        for (channels in 1..2) {
+            val body = ShortArray(24_000 * channels) { (random.nextInt(20_000) - 10_000).toShort() }
+            val samples = ShortArray(700 * channels) + body + ShortArray(900 * channels)
+            val streamed = StreamedLoop(FakeDecoder(samples, 24_000, channels), seamless = false)
+            val decoder = FakeDecoder(samples, 24_000, channels, estimatedFrames = samples.size.toLong() / channels - 500)
+            val memory = LoopMemory(1_000_000, 1_000_000)
+            val kept = StreamedLoop(decoder, seamless = false, memory)
+            repeat(200) {
+                val frames = 1 + random.nextInt(900)
+                val expected = ShortArray(frames * channels).also { streamed.read(it, 0, frames) }
+                val actual = ShortArray(frames * channels).also { kept.read(it, 0, frames) }
+                assertArrayEquals(expected, actual)
+            }
+            assertTrue("The decoder should be gone", decoder.closed)
+            assertEquals(0, decoder.passes)
+            assertFalse(memory.reserve(1_000_000))
+            kept.close()
+            kept.close()
+            assertTrue("Memory should be returned once", memory.reserve(1_000_000) && !memory.reserve(1))
+        }
+    }
+
+    @Test
+    fun `long sounds are not kept`() {
+        val decoder = FakeDecoder(ShortArray(50_000) { 1_000 }, RATE)
+        StreamedLoop(decoder, seamless = false, LoopMemory(60_000, 1_000_000)).read(ShortArray(120_000), 0, 120_000)
+        assertFalse(decoder.closed)
+        assertTrue(decoder.passes >= 2)
     }
 
     @Test(expected = IOException::class)

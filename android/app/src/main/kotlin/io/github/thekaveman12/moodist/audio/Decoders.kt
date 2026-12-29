@@ -14,9 +14,10 @@ import java.nio.ShortBuffer
 import java.nio.channels.FileChannel
 import kotlin.math.min
 
-fun openLoop(assets: AssetManager, path: String): PcmLoop =
+fun openLoop(assets: AssetManager, path: String, memory: LoopMemory? = null): PcmLoop =
+    // WAV files are read from memory-mapped storage as they are, so keeping them would gain nothing.
     if (path.endsWith(".wav")) StreamedLoop(WavDecoder(assets.openFd(path)), seamless = true)
-    else StreamedLoop(CodecDecoder(assets.openFd(path)), seamless = false)
+    else StreamedLoop(CodecDecoder(assets.openFd(path)), seamless = false, memory)
 
 /** Reads 16-bit PCM straight from the APK, which the system maps into memory. */
 class WavDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
@@ -90,6 +91,8 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
         private set
     override var channels = 0
         private set
+    override var estimatedFrames = 0L
+        private set
 
     init {
         var created: MediaCodec? = null
@@ -109,6 +112,9 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
             channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             // The first output tells the real format.
             nextOutput()
+            if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                estimatedFrames = format.getLong(MediaFormat.KEY_DURATION) * sampleRate / 1_000_000
+            }
         } catch (error: Exception) {
             created?.release()
             extractor.release()

@@ -72,6 +72,22 @@ class AudioEngine(private val assets: AssetManager) {
         lock.notifyAll()
     }
 
+    /** Whether the user can see the app, and so might be moving a slider. */
+    @Volatile
+    private var visible = false
+
+    /**
+     * On screen, a short buffer lets changes be heard quickly. Otherwise a long one lets the
+     * processor sleep for more than a second at a time between short bursts of work.
+     */
+    fun setVisible(visible: Boolean) = synchronized(lock) {
+        this.visible = visible
+        changed = true
+        lock.notifyAll()
+    }
+
+    private val memory = LoopMemory(MAX_KEPT_BYTES, min(MAX_KEPT_BYTES_TOTAL, Runtime.getRuntime().maxMemory() / 6))
+
     // Everything below runs on the mixer thread, unless noted.
 
     private val mixer = Mixer(OUTPUT_RATE)
@@ -79,6 +95,8 @@ class AudioEngine(private val assets: AssetManager) {
     private var track: AudioTrack? = null
     private var started = false
     private var written = 0
+    private var requestedSize = 0
+    private var minimumFrames = 0
     private var fade: Fade? = null
     private var trackVolume = 1f
 
@@ -107,8 +125,13 @@ class AudioEngine(private val assets: AssetManager) {
     }
 
     private fun run() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        var urgent: Boolean? = null
         while (true) {
+            if (visible != urgent) {
+                urgent = visible
+                // With seconds of sound in reserve there's no hurry, and a slower core uses less power.
+                Process.setThreadPriority(if (visible) Process.THREAD_PRIORITY_AUDIO else Process.THREAD_PRIORITY_DEFAULT)
+            }
             val spec = synchronized(lock) {
                 changed = false
                 spec
@@ -173,7 +196,7 @@ class AudioEngine(private val assets: AssetManager) {
         synchronized(lock) { if (id in broken || !loading.add(id)) return }
         mutableLoading.update { it + id }
         loader.execute {
-            val voice = runCatching { LoopVoice(openLoop(assets, asset), OUTPUT_RATE) }.getOrNull()
+            val voice = runCatching { LoopVoice(openLoop(assets, asset, memory), OUTPUT_RATE) }.getOrNull()
             synchronized(lock) {
                 loading.remove(id)
                 if (voice == null) {
@@ -205,6 +228,11 @@ class AudioEngine(private val assets: AssetManager) {
             track.play()
             started = true
         }
+        val size = if (visible) SHORT_BUFFER_FRAMES else LONG_BUFFER_FRAMES
+        if (size != requestedSize) {
+            requestedSize = size
+            track.setBufferSizeInFrames(max(size, minimumFrames * 2))
+        }
         var free = track.bufferSizeInFrames - buffered(track)
         while (free > 0) {
             val frames = min(free, BLOCK_FRAMES)
@@ -231,7 +259,8 @@ class AudioEngine(private val assets: AssetManager) {
 
     private fun awaitRefill() {
         val track = track ?: return
-        val spare = buffered(track) - track.bufferSizeInFrames / 2
+        val reserve = if (visible) track.bufferSizeInFrames / 2 else track.bufferSizeInFrames / 4
+        val spare = buffered(track) - reserve
         var wait = max(1L, spare * 1000L / OUTPUT_RATE)
         if (fade != null) wait = min(wait, FADE_STEP_MS)
         synchronized(lock) { if (!changed) lock.wait(wait) }
@@ -282,16 +311,23 @@ class AudioEngine(private val assets: AssetManager) {
                     .build(),
             )
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(max(minimum * 2, BUFFER_FRAMES * 4))
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
+            .setBufferSizeInBytes(max(minimum * 2, LONG_BUFFER_FRAMES * BYTES_PER_FRAME))
             .build()
         check(track.state == AudioTrack.STATE_INITIALIZED)
+        minimumFrames = minimum / BYTES_PER_FRAME
+        requestedSize = 0
         track
     }.getOrNull()
 
     private companion object {
         const val OUTPUT_RATE = 48_000
         const val BLOCK_FRAMES = 1920
-        const val BUFFER_FRAMES = OUTPUT_RATE / 4
+        const val BYTES_PER_FRAME = 4
+        const val SHORT_BUFFER_FRAMES = OUTPUT_RATE / 4
+        const val LONG_BUFFER_FRAMES = OUTPUT_RATE * 2
+        const val MAX_KEPT_BYTES = 6_000_000L
+        const val MAX_KEPT_BYTES_TOTAL = 32_000_000L
         const val FADE_STEP_MS = 15L
         const val RESUME_WINDOW_MS = 30_000L
     }

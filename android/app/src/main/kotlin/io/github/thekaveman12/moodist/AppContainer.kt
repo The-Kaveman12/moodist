@@ -81,6 +81,8 @@ class AppContainer(context: Context) {
         }
     }
 
+    fun setVisible(visible: Boolean) = engine.setVisible(visible)
+
     /** Called when the app is hidden, after which Android may end the process at any time. */
     fun save() = listOf(settings, presets, todos, note, sounds).forEach { it.save() }
 }

@@ -69,8 +69,14 @@ class MainActivity : ComponentActivity() {
         openSharedMix(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        container.setVisible(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        container.setVisible(false)
         container.save()
     }
 
