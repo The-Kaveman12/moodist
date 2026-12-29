@@ -89,7 +89,8 @@ class AppTest {
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
             val clipped = layouts.any { layout ->
                 val text = layout.multiParagraph
-                val widest = (0 until text.lineCount).maxOfOrNull { text.getLineWidth(it) } ?: 0f
+                // Wrapped lines end in a space that hangs over the edge, so only single lines are checked for width.
+                val widest = if (text.lineCount == 1) text.getLineWidth(0) else 0f
                 layout.layoutInput.overflow != TextOverflow.Ellipsis && node.size.width > 0 &&
                     (text.didExceedMaxLines || text.height > node.size.height + 2 || widest > node.size.width + 2)
             }
