@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 enum class SheetKind {
     Search, Mixes, Presets, Share, SharedMix, SleepTimer, Countdown, Pomodoro, PomodoroTimes, Flowmodoro, FlowBreak,
-    Notepad, Todo, Breathing, Binaural, Isochronic, Lofi, Radio, Settings, Shortcuts, About,
+    Notepad, Todo, Breathing, Binaural, Isochronic, Lofi, Radio, Settings, About,
 }
 
 /** What the screen is showing. Survives rotation. */

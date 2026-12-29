@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -205,36 +204,6 @@ fun SettingsSheet(app: AppContainer, ui: UiState) {
             Modifier.padding(top = 18.dp),
             description = "Controls timer and countdown alerts, on top of your phone's alarm volume.",
         )
-    }
-}
-
-private val shortcuts = listOf(
-    "Search sounds" to "Ctrl + K",
-    "Toggle play" to "Shift + Space",
-    "Unselect or restore sounds" to "Shift + R",
-    "Your mixes" to "Shift + Alt + P",
-    "Share sounds" to "Shift + S",
-    "Sleep timer" to "Shift + Alt + T",
-    "Countdown timer" to "Shift + C",
-    "Pomodoro" to "Shift + P",
-    "Flowmodoro" to "Shift + F",
-    "Notepad" to "Shift + N",
-    "Todo checklist" to "Shift + T",
-    "Breathing exercise" to "Shift + B",
-    "Settings" to "Shift + G",
-    "Toggle theme" to "Shift + D",
-    "Shortcuts list" to "Shift + H",
-)
-
-@Composable
-fun ShortcutsSheet(ui: UiState) {
-    Sheet("Keyboard shortcuts", ui::close, "For phones and tablets with a keyboard.") {
-        shortcuts.forEach { (label, keys) ->
-            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f), style = Mood.body)
-                Text(keys, color = Mood.colors.subtle, style = Mood.small)
-            }
-        }
     }
 }
 

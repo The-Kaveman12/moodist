@@ -96,7 +96,6 @@ private fun MenuItems(app: AppContainer, ui: UiState, close: () -> Unit) {
         item(icon, "${mode.name} theme", active = settings.theme == mode) { app.settings.update { it.copy(theme = mode) } }
     }
     divider()
-    sheet(R.drawable.ic_command, "Keyboard shortcuts", SheetKind.Shortcuts)
     item(R.drawable.ic_coffee_cup, "Buy me a coffee") { context.openLink("https://buymeacoffee.com/remvze") }
     item(R.drawable.ic_code, "Source code") { context.openLink("https://github.com/remvze/moodist") }
     sheet(R.drawable.ic_info, "About", SheetKind.About)

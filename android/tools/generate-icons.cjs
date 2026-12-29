@@ -37,7 +37,7 @@ const iconSets = [
     menu: 'IoMenu', close: 'IoClose', playlist: 'RiPlayListFill', headphones: 'FaHeadphonesAlt',
     flower: 'IoMdFlower', timer: 'MdOutlineTimer', coffee_cup: 'SiBuymeacoffee', clock_up: 'TbClockUp',
     music: 'IoIosMusicalNote', notes: 'MdNotes', pomodoro: 'MdOutlineAvTimer', radio_tower: 'LuRadioTower',
-    settings: 'IoSettingsSharp', share: 'IoShareSocialSharp', command: 'MdKeyboardCommandKey',
+    settings: 'IoSettingsSharp', share: 'IoShareSocialSharp',
     moon: 'IoMoonSharp', code: 'LuCodeXml', sun: 'LuSun', theme_dark: 'LuMoon', theme_system: 'LuSmartphone',
     task: 'MdTaskAlt', copy: 'LuCopy', download: 'LuDownload', chevron_down: 'LuChevronDown',
     external: 'LuExternalLink', arrow_up: 'BiUpArrowAlt', info: 'LuInfo',

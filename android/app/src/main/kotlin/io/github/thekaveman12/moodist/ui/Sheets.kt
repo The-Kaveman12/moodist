@@ -27,7 +27,6 @@ fun Sheets(app: AppContainer, ui: UiState) {
         SheetKind.Lofi -> LofiSheet(ui)
         SheetKind.Radio -> RadioSheet(app, ui)
         SheetKind.Settings -> SettingsSheet(app, ui)
-        SheetKind.Shortcuts -> ShortcutsSheet(ui)
         SheetKind.About -> AboutSheet(ui)
     }
 }

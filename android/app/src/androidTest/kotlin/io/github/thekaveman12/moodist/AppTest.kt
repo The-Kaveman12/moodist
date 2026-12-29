@@ -236,7 +236,7 @@ class AppTest {
         val panels = listOf(
             "Share sounds", "Sleep timer", "Countdown timer", "Pomodoro", "Flowmodoro", "Notepad", "Todo checklist",
             "Breathing exercise", "Binaural beats", "Isochronic tones", "Lofi music", "Music radio", "Settings",
-            "Keyboard shortcuts", "About",
+            "About",
         )
         val problems = layoutProblems("home").toMutableList()
         for (panel in panels) {
