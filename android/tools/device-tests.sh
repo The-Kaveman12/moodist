@@ -15,8 +15,9 @@ echo "tests took ${SECONDS}s"
 adb logcat -d > results/logcat.txt
 grep -E 'FATAL EXCEPTION|MoodistTest|ANR in' -A 25 results/logcat.txt | head -120
 adb pull /sdcard/Android/data/$APP/files/screenshots results/screenshots >/dev/null 2>&1
-if [ "$API" -ge 33 ] && grep -q '^OK (' results/tests.txt; then
+if [ "$API" -ge 33 ] && grep -q '^INSTRUMENTATION_CODE: -1' results/tests.txt; then
   echo "=== measurements"
+  adb shell input keyevent KEYCODE_HOME
   timeout 1200 bash "$(dirname "$0")/measure.sh" "$(find "$APKS" -name app-release.apk)" | tee results/measurements.txt
 fi
 grep -q '^OK (' results/tests.txt

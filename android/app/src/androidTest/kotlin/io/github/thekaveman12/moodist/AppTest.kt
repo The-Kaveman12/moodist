@@ -227,13 +227,23 @@ class AppTest {
         )
         val problems = layoutProblems("home").toMutableList()
         for (panel in panels) {
+            // The breathing circle never stops moving, so the test has to step through time itself.
+            compose.mainClock.autoAdvance = panel != "Breathing exercise"
             openMenu(panel)
+            if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeBy(1_500)
             problems += layoutProblems(panel)
             screenshot("panel-" + panel.lowercase().replace(' ', '-'))
-            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            waitUntil("$panel to close") {
-                compose.onAllNodes(hasTestTag("sheet")).fetchSemanticsNodes().isEmpty()
+            // One press may only close the keyboard.
+            val closed = (1..3).any {
+                instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                (1..20).any {
+                    Thread.sleep(100)
+                    if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeBy(100)
+                    compose.onAllNodes(hasTestTag("sheet")).fetchSemanticsNodes().isEmpty()
+                }
             }
+            assertTrue("$panel didn't close", closed)
+            compose.mainClock.autoAdvance = true
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
