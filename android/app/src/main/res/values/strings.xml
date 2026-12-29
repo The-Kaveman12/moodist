@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Moodist</string>
+    <string name="channel_playback">Playback</string>
+    <string name="channel_playback_description">Controls for the sounds that are playing</string>
+    <string name="channel_timers">Timers</string>
+    <string name="channel_timers_description">Shown when a countdown, Pomodoro or break ends</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+</resources>
