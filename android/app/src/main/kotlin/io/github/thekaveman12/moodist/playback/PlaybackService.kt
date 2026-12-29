@@ -30,7 +30,7 @@ const val PLAYBACK_CHANNEL = "playback"
 /** Keeps playback alive in the background, and shows its controls. */
 class PlaybackService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val controller by lazy { container.playback }
+    private val playback by lazy { container.playback }
     private lateinit var session: MediaSession
     private var foreground = false
 
@@ -38,9 +38,9 @@ class PlaybackService : Service() {
         super.onCreate()
         session = MediaSession(this, "Moodist").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = controller.resumeAll()
-                override fun onPause() = controller.pauseAll()
-                override fun onStop() = controller.pauseAll()
+                override fun onPlay() = playback.resumeAll()
+                override fun onPause() = playback.pauseAll()
+                override fun onStop() = playback.pauseAll()
             })
             isActive = true
         }
@@ -50,11 +50,11 @@ class PlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_PLAY -> controller.resumeAll()
-            ACTION_PAUSE -> controller.pauseAll()
+            ACTION_PLAY -> playback.resumeAll()
+            ACTION_PAUSE -> playback.pauseAll()
             ACTION_DISMISS -> {
                 // Android 13 and later let people swipe the notification away during playback.
-                if (!controller.active) stopSelf()
+                if (!playback.active) stopSelf()
                 return START_NOT_STICKY
             }
         }
@@ -68,7 +68,7 @@ class PlaybackService : Service() {
 
     private fun observe() {
         observing = true
-        scope.launch { controller.nowPlaying.collect(::show) }
+        scope.launch { playback.nowPlaying.collect(::show) }
     }
 
     private fun show(playing: NowPlaying) {
@@ -105,7 +105,7 @@ class PlaybackService : Service() {
     }
 
     private fun enterForeground() {
-        val notification = notification(controller.nowPlaying.value)
+        val notification = notification(playback.nowPlaying.value)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -116,7 +116,7 @@ class PlaybackService : Service() {
         } catch (error: IllegalStateException) {
             // Android refused because the app is in the background.
             Log.w("Moodist", "Couldn't enter the foreground", error)
-            controller.pauseAll()
+            playback.pauseAll()
         }
     }
 
@@ -163,13 +163,13 @@ class PlaybackService : Service() {
         PendingIntent.getForegroundService(this, 0, intent(action), PendingIntent.FLAG_IMMUTABLE)
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!controller.active) stopSelf()
+        if (!playback.active) stopSelf()
     }
 
     override fun onDestroy() {
         scope.cancel()
         session.release()
-        if (!controller.active) notificationManager.cancel(NOTIFICATION_ID)
+        if (!playback.active) notificationManager.cancel(NOTIFICATION_ID)
     }
 
     companion object {

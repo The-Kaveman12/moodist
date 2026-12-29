@@ -16,11 +16,9 @@ data class Todo(val id: String, val text: String, val done: Boolean = false, val
 data class Note(val text: String = "", val cleared: String? = null) {
     val words: Int get() = text.split(whitespace).count { it.isNotEmpty() }
     val characters: Int get() = text.count { !it.isWhitespace() }
-
-    private companion object {
-        val whitespace = Regex("\\s+")
-    }
 }
+
+private val whitespace = Regex("\\s+")
 
 enum class ThemeMode { System, Light, Dark }
 
