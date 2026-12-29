@@ -10,6 +10,8 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import io.github.thekaveman12.moodist.MainActivity
 import io.github.thekaveman12.moodist.R
@@ -81,12 +83,18 @@ class TimerReceiver : BroadcastReceiver() {
 }
 
 private object AlarmSound {
+    // Android doesn't keep a player alive while it plays: without this it could be garbage-collected mid-ring.
+    private val playing = HashSet<MediaPlayer>()
+    private val handler = Handler(Looper.getMainLooper())
+
     fun play(context: Context, volume: Float, onDone: () -> Unit) {
         val player = MediaPlayer()
+        playing += player
         var finished = false
         fun finish() {
             if (finished) return
             finished = true
+            playing -= player
             player.release()
             onDone()
         }
@@ -104,8 +112,12 @@ private object AlarmSound {
             player.setOnErrorListener { _, _, _ -> finish(); true }
             player.prepare()
             player.start()
+            handler.postDelayed(::finish, TIMEOUT_MS)
         } catch (_: Exception) {
             finish()
         }
     }
+
+    // Android gives a broadcast ten seconds, and the sound lasts four.
+    private const val TIMEOUT_MS = 8_000L
 }

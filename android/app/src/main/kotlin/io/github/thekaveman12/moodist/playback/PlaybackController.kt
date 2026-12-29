@@ -87,8 +87,8 @@ class PlaybackController(
     private val mutableMessages = MutableSharedFlow<String>(0, 4, BufferOverflow.DROP_OLDEST)
     val messages = mutableMessages.asSharedFlow()
 
-    /** What to bring back when playback is resumed from outside the app. */
-    private var resumable: Resumable? = null
+    /** What played last, to bring back when playback is resumed from outside the app. */
+    private var lastPlayed: Resumable? = null
 
     private class Resumable(val mix: Boolean, val tones: Map<ToneKind, ToneSpec>, val radio: Boolean)
 
@@ -140,16 +140,19 @@ class PlaybackController(
 
     fun pauseAll() {
         if (!active) return
-        resumable = Resumable(mix.state.value.playing, tones.value, radio.state.value.wanted)
+        val playing = snapshot()
         mix.pause()
         mutableTones.value = emptyMap()
         radio.pause()
+        // Set last, because the steps above also count as changes in what plays.
+        lastPlayed = playing
     }
+
+    private fun snapshot() = Resumable(mix.state.value.playing, tones.value, radio.state.value.wanted)
 
     fun resumeAll() {
         if (active) return
-        val last = resumable
-        resumable = null
+        val last = lastPlayed
         if (last == null || last.mix) mix.play()
         if (last != null) {
             mutableTones.value = last.tones
@@ -271,6 +274,7 @@ class PlaybackController(
         scope.launch {
             nowPlaying.map { it.active }.distinctUntilChanged().collect { if (it) onActive() else onInactive() }
         }
+        scope.launch { nowPlaying.collect { if (it.active) lastPlayed = snapshot() } }
         scope.launch {
             engine.failures.collect { id ->
                 val sound = SoundCatalog.byId[id]

@@ -26,10 +26,8 @@ import io.github.thekaveman12.moodist.ui.HomeScreen
 import io.github.thekaveman12.moodist.ui.MoodistTheme
 import io.github.thekaveman12.moodist.ui.SheetKind
 import io.github.thekaveman12.moodist.ui.UiState
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -38,7 +36,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openSharedMix(intent)
+        // Opening the app from Recents delivers the original link again.
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) openSharedMix(intent)
         container.timers.reconcile()
         askForNotificationsWhenNeeded()
 
@@ -49,10 +49,11 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true
             }
-            LaunchedEffect(dark) {
-                // The hero image behind the status bar is dark in both themes.
+            // The hero image behind the status bar is dark in both themes, but the page below it isn't.
+            val darkTop = dark || ui.heroVisible
+            LaunchedEffect(dark, darkTop) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTop },
                     navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
                 )
             }
@@ -80,13 +81,15 @@ class MainActivity : ComponentActivity() {
         if (mix != null) ui.offer(mix) else if (intent.action == Intent.ACTION_SEND) ui.say("There's no Moodist mix in that text.")
     }
 
-    /** Asks once, the first time that something plays: that's when the notification becomes useful. */
+    /** Asks once, the first time that something plays or a timer starts: that's when notifications become useful. */
     private fun askForNotificationsWhenNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (container.settings.value.askedForNotifications) return
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
         lifecycleScope.launch {
-            container.playback.nowPlaying.map { it.active }.distinctUntilChanged().filter { it }.first()
+            combine(container.playback.nowPlaying, container.timers.state) { playing, timers ->
+                playing.active || timers.countdown.clock.running || timers.pomodoro.clock.running || timers.flow.rest.running
+            }.first { it }
             container.settings.update { it.copy(askedForNotifications = true) }
             notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

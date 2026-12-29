@@ -1,12 +1,18 @@
 package io.github.thekaveman12.moodist
 
+import android.accessibilityservice.AccessibilityService
 import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.Build
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,8 +21,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.thekaveman12.moodist.data.Note
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,6 +76,30 @@ class AppTest {
         File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Reports text that doesn't fit, and buttons that are too small to hit. */
+    private fun layoutProblems(where: String): List<String> {
+        val density = compose.activity.resources.displayMetrics.density
+        fun describe(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+            ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString() ?: "unnamed"
+        val nodes = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { root ->
+            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten().toList()
+        }
+        return nodes.mapNotNull { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val clipped = layouts.any { it.hasVisualOverflow && it.layoutInput.overflow != TextOverflow.Ellipsis }
+            val bounds = node.touchBoundsInRoot
+            val small = SemanticsActions.OnClick in node.config && SemanticsProperties.Disabled !in node.config &&
+                node.size.height > 0 && minOf(bounds.width, bounds.height) < 40 * density - 1 &&
+                bounds.bottom < compose.activity.window.decorView.height - 1 && bounds.top > 1
+            when {
+                clipped -> "$where: text doesn't fit: ${describe(node)}"
+                small -> "$where: small target ${(bounds.width / density).toInt()}x${(bounds.height / density).toInt()}: ${describe(node)}"
+                else -> null
+            }
+        }
+    }
+
     private fun waitUntil(what: String, condition: () -> Boolean) {
         try {
             compose.waitUntil(10_000, condition)
@@ -99,6 +132,38 @@ class AppTest {
         waitUntil("silence") { !audio.isMusicActive }
         instrumentation.runOnMainSync { app.playback.resumeAll() }
         waitUntil("sound after resuming") { audio.isMusicActive }
+    }
+
+    @Test
+    fun theNotificationResumesPlaybackInTheBackground() {
+        instrumentation.runOnMainSync { app.mix.add("rain-on-tent") }
+        waitUntil("sound output") { audio.isMusicActive }
+        val manager = compose.activity.getSystemService(NotificationManager::class.java)
+        fun press(title: String) = manager.activeNotifications.firstOrNull { it.id == 1 }?.notification?.actions
+            ?.firstOrNull { it.title == title }?.actionIntent?.send()
+        instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        Thread.sleep(2_000)
+        press("Pause") ?: throw AssertionError("No pause button")
+        waitUntil("silence") { !audio.isMusicActive && !app.playback.active }
+        Thread.sleep(1_000)
+        press("Play") ?: throw AssertionError("No play button")
+        waitUntil("sound after resuming") { audio.isMusicActive && app.playback.active }
+        Thread.sleep(1_500)
+        assertTrue("Playback should last", app.playback.active)
+    }
+
+    @Test
+    fun typingFastInTheNotepadKeepsEveryLetter() {
+        instrumentation.runOnMainSync { app.note.update { Note() } }
+        openMenu("Notepad")
+        val text = "the quick brown fox jumps over the lazy dog"
+        for (letter in text) compose.onNodeWithContentDescription("What is on your mind?").performTextInput(letter.toString())
+        compose.waitForIdle()
+        assertEquals(text, app.note.value.text)
+        compose.onNodeWithContentDescription("Clear note").performClick()
+        compose.onNodeWithText("0 characters • 0 words").assertExists()
+        compose.onNodeWithContentDescription("Restore note").performClick()
+        compose.onNodeWithText(text).assertExists()
     }
 
     @Test
@@ -160,14 +225,17 @@ class AppTest {
             "Breathing exercise", "Binaural beats", "Isochronic tones", "Lofi music", "Music radio", "Settings",
             "Keyboard shortcuts", "About",
         )
+        val problems = layoutProblems("home").toMutableList()
         for (panel in panels) {
             openMenu(panel)
+            problems += layoutProblems(panel)
             screenshot("panel-" + panel.lowercase().replace(' ', '-'))
-            instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             waitUntil("$panel to close") {
                 compose.onAllNodes(hasTestTag("sheet")).fetchSemanticsNodes().isEmpty()
             }
         }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
     @Test

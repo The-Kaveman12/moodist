@@ -11,6 +11,7 @@ adb logcat -c
 timeout 1200 adb shell am instrument -w -r $APP.test/androidx.test.runner.AndroidJUnitRunner > results/tests.txt 2>&1
 grep -vE '^INSTRUMENTATION_STATUS: (id|class|current|numtests|test|stream)=' results/tests.txt | grep -vE 'STATUS_CODE: (0|1)$' | head -150
 grep '^INSTRUMENTATION_STATUS: test=' results/tests.txt | sort -u
+echo "tests took ${SECONDS}s"
 adb logcat -d > results/logcat.txt
 grep -E 'FATAL EXCEPTION|MoodistTest|ANR in' -A 25 results/logcat.txt | head -120
 adb pull /sdcard/Android/data/$APP/files/screenshots results/screenshots >/dev/null 2>&1

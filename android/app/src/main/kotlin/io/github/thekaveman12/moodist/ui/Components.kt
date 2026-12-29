@@ -228,6 +228,37 @@ fun MoodTextField(
     )
 }
 
+/**
+ * A text field for text that lives in a store. The store reports changes a moment late, which would
+ * undo fast typing, so the field keeps its own copy and reads the store again only when [key] changes.
+ */
+@Composable
+fun StoredTextField(
+    key: Any?,
+    stored: () -> String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    description: String = placeholder,
+    singleLine: Boolean = true,
+    bordered: Boolean = true,
+    maxLength: Int = Int.MAX_VALUE,
+) {
+    var text by remember(key) { mutableStateOf(stored()) }
+    MoodTextField(
+        text,
+        {
+            text = it.take(maxLength)
+            onChange(text)
+        },
+        placeholder,
+        modifier,
+        description,
+        singleLine,
+        bordered = bordered,
+    )
+}
+
 /** A labelled box for a number. It keeps the text as typed, so it can be empty while editing. */
 @Composable
 fun NumberField(label: String, text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = false) {

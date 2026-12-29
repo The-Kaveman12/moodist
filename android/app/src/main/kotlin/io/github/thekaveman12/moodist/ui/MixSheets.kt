@@ -186,12 +186,14 @@ fun PresetsSheet(app: AppContainer, ui: UiState) {
         }
         presets.forEach { preset ->
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MoodTextField(
-                    preset.label,
-                    { text -> app.presets.update { all -> all.map { if (it.id == preset.id) it.copy(label = text.take(MAX_NAME)) else it } } },
+                StoredTextField(
+                    preset.id,
+                    { preset.label },
+                    { text -> app.presets.update { all -> all.map { if (it.id == preset.id) it.copy(label = text) else it } } },
                     "Untitled",
                     Modifier.weight(1f),
                     description = "Mix name",
+                    maxLength = MAX_NAME,
                 )
                 SmallIconButton(R.drawable.ic_trash, "Delete ${preset.label}", {
                     app.presets.update { all -> all.filter { it.id != preset.id } }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,12 +22,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -140,6 +144,12 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
             }
         }
 
+        val heroVisible by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 && !grid.isScrolledPastHero() } }
+        LaunchedEffect(heroVisible) { ui.heroVisible = heroVisible }
+        if (!heroVisible) {
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Mood.colors.background.copy(alpha = 0.92f)))
+        }
+
         val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 1 } }
         Row(
             Modifier
@@ -171,6 +181,12 @@ fun HomeScreen(app: AppContainer, ui: UiState) {
     }
 
     Sheets(app, ui)
+}
+
+/** By then the image has mostly faded into the page. */
+private fun LazyGridState.isScrolledPastHero(): Boolean {
+    val hero = layoutInfo.visibleItemsInfo.firstOrNull() ?: return false
+    return firstVisibleItemScrollOffset > hero.size.height * 0.6f
 }
 
 private fun LazyGridScope.category(

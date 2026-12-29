@@ -54,6 +54,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun NotepadSheet(app: AppContainer, ui: UiState) {
     val note by app.note.state.collectAsStateWithLifecycle()
+    // Goes up when the text is replaced from outside the field.
+    var revision by remember { mutableIntStateOf(0) }
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,16 +83,19 @@ fun NotepadSheet(app: AppContainer, ui: UiState) {
             if (note.cleared != null) {
                 SmallIconButton(R.drawable.ic_undo, "Restore note", {
                     app.note.update { it.copy(text = it.cleared.orEmpty(), cleared = null) }
+                    revision++
                 })
             } else {
                 SmallIconButton(R.drawable.ic_trash, "Clear note", {
                     app.note.update { if (it.text.isEmpty()) it else it.copy(text = "", cleared = it.text) }
+                    revision++
                 })
             }
         },
     ) {
-        MoodTextField(
-            note.text,
+        StoredTextField(
+            revision,
+            { app.note.value.text },
             { text -> app.note.update { it.copy(text = text, cleared = null) } },
             "What is on your mind?",
             Modifier.fillMaxWidth().border(1.dp, Mood.colors.border).heightIn(min = 240.dp),
@@ -149,8 +154,9 @@ fun TodoSheet(app: AppContainer, ui: UiState) {
                             Modifier.semantics { contentDescription = todo.text },
                             colors = CheckboxDefaults.colors(uncheckedColor = Mood.colors.subtle),
                         )
-                        MoodTextField(
-                            todo.text,
+                        StoredTextField(
+                            todo.id,
+                            { todo.text },
                             { next -> app.todos.update { all -> all.map { if (it.id == todo.id) it.copy(text = next) else it } } },
                             "",
                             Modifier.weight(1f).alpha(if (todo.done) 0.5f else 1f),

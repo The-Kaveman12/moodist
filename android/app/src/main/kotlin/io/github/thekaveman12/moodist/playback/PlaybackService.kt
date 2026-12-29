@@ -38,7 +38,9 @@ class PlaybackService : Service() {
         super.onCreate()
         session = MediaSession(this, "Moodist").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = playback.resumeAll()
+                // Going through a foreground start: Android 15 grants audio focus only to the app on screen or
+                // to a foreground service, and this one is in the background while paused.
+                override fun onPlay() = start(this@PlaybackService, ACTION_PLAY)
                 override fun onPause() = playback.pauseAll()
                 override fun onStop() = playback.pauseAll()
             })
@@ -50,7 +52,6 @@ class PlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_PLAY -> playback.resumeAll()
             ACTION_PAUSE -> playback.pauseAll()
             ACTION_DISMISS -> {
                 // Android 13 and later let people swipe the notification away during playback.
@@ -60,6 +61,7 @@ class PlaybackService : Service() {
         }
         // Android requires this after every foreground start, even if playback has stopped again meanwhile.
         if (intent?.action != ACTION_PAUSE) enterForeground()
+        if (intent?.action == ACTION_PLAY) playback.resumeAll()
         if (!observing) observe()
         return START_NOT_STICKY
     }
@@ -178,9 +180,9 @@ class PlaybackService : Service() {
         private const val ACTION_PAUSE = "io.github.thekaveman12.moodist.PAUSE"
         private const val ACTION_DISMISS = "io.github.thekaveman12.moodist.DISMISS"
 
-        fun start(context: Context) {
+        fun start(context: Context, action: String? = null) {
             try {
-                ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java))
+                ContextCompat.startForegroundService(context, Intent(context, PlaybackService::class.java).setAction(action))
             } catch (error: IllegalStateException) {
                 Log.w("Moodist", "Couldn't start playback in the background", error)
                 context.container.playback.pauseAll()

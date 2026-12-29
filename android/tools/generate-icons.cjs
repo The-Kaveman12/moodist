@@ -114,7 +114,8 @@ function convert(name) {
     if (node.tag === 'svg' || node.tag === 'g') { (node.child || []).forEach(c => walk(c, attr)); return; }
     const own = { ...attr };
     if (own.transform) throw new Error(`${name}: transform`);
-    const stroke = own.stroke && own.stroke !== 'none';
+    // Some outline icons get their stroke from a stylesheet, and only carry its width.
+    const stroke = own.stroke ? own.stroke !== 'none' : own.fill === 'none' && !!own.strokeWidth;
     const fill = own.fill !== 'none';
     if (!stroke && !fill) return;
     const lines = [`        android:pathData="${normalizePath(shapeToPath({ tag: node.tag, attr: own }))}"`];
@@ -129,6 +130,7 @@ function convert(name) {
     paths.push(`    <path\n${lines.join('\n')} />`);
   };
   walk(tree, {});
+  if (!paths.length) throw new Error(`${name} is empty`);
   const size = Math.max(vw, vh);
   const dx = (size - vw) / 2 - vx;
   const dy = (size - vh) / 2 - vy;

@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
@@ -66,7 +67,7 @@ class AudioEngine(private val assets: AssetManager) {
         spec = next
         changed = true
         if (next.playing && thread == null) {
-            thread = Thread({ run() }, "moodist-mixer").apply { start() }
+            thread = Thread(::runSafely, "moodist-mixer").apply { start() }
         }
         lock.notifyAll()
     }
@@ -82,6 +83,28 @@ class AudioEngine(private val assets: AssetManager) {
     private var trackVolume = 1f
 
     private class Fade(val from: Float, val to: Float, val startMs: Long, val durationMs: Long)
+
+    private fun runSafely() {
+        try {
+            run()
+        } catch (error: Exception) {
+            Log.e("Moodist", "The mixer stopped", error)
+            synchronized(lock) { releaseEverything() }
+            mutableFailures.tryEmit("")
+        }
+    }
+
+    /** Must be called with the lock held, so that a new thread can't start using these at the same time. */
+    private fun releaseEverything() {
+        mixer.remove(emptySet())
+        loaded.forEach { it.second.close() }
+        loaded.clear()
+        track?.release()
+        track = null
+        started = false
+        fade = null
+        thread = null
+    }
 
     private fun run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
@@ -119,13 +142,7 @@ class AudioEngine(private val assets: AssetManager) {
             while (!changed) {
                 val left = deadline - SystemClock.uptimeMillis()
                 if (timeoutMs > 0 && left <= 0) {
-                    // Still holding the lock, so that a new thread can't start using these.
-                    mixer.remove(emptySet())
-                    loaded.forEach { it.second.close() }
-                    loaded.clear()
-                    track?.release()
-                    track = null
-                    thread = null
+                    releaseEverything()
                     return false
                 }
                 lock.wait(if (timeoutMs > 0) left else 0)

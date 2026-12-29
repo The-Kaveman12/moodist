@@ -18,6 +18,9 @@ class UiState : ViewModel() {
     var sheet by mutableStateOf<SheetKind?>(null)
         private set
 
+    /** True while the hero image is behind the status bar. */
+    var heroVisible by mutableStateOf(true)
+
     /** A mix from a link, waiting for the user's decision. */
     var sharedMix by mutableStateOf<Map<String, Float>>(emptyMap())
         private set
