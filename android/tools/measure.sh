@@ -2,6 +2,8 @@
 # Measures the release build on a rooted emulator: start-up time, then CPU use and wakeups while playing.
 # Usage: tools/measure.sh app-release.apk
 set -uo pipefail
+mkdir -p results
+exec > >(tee results/measurements.txt) 2>&1
 APP=io.github.thekaveman12.moodist
 APK=$1
 SECONDS_MEASURED=${SECONDS_MEASURED:-60}
