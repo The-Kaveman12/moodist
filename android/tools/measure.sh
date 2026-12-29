@@ -43,7 +43,9 @@ play() { # selected sounds as json
   printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><string name="sounds">%s</string><string name="settings">{&quot;askedForNotifications&quot;:true}</string></map>\n' \
     "$(echo "$1" | sed 's/"/\&quot;/g')" > /tmp/moodist.xml
   adb push /tmp/moodist.xml /data/data/$APP/shared_prefs/moodist.xml >/dev/null 2>&1
-  adb shell "chown -R \$(stat -c %u:%g /data/data/$APP) /data/data/$APP/shared_prefs; restorecon -R /data/data/$APP" >/dev/null 2>&1
+  # Every install gets its own security label, and a pushed file needs the current one to be readable.
+  adb shell "chcon \$(stat -c %C /data/data/$APP) /data/data/$APP/shared_prefs /data/data/$APP/shared_prefs/moodist.xml"
+  adb shell "chown -R \$(stat -c %u:%g /data/data/$APP) /data/data/$APP/shared_prefs"
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell am start -W -n $APP/.MainActivity >/dev/null; sleep 2
   adb shell am start-foreground-service -n $APP/.playback.PlaybackService -a $APP.PLAY >/dev/null

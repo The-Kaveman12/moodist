@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -106,11 +108,11 @@ class AppTest {
         }
     }
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
+    private fun waitUntil(what: String, timeoutMs: Long = 10_000, condition: () -> Boolean) {
         try {
-            compose.waitUntil(10_000, condition)
+            compose.waitUntil(timeoutMs, condition)
         } catch (error: Throwable) {
-            throw AssertionError("Timed out: $what", error)
+            throw AssertionError("Timed out: $what. Still loading: ${app.loadingSounds.value.size}, active: ${app.playback.active}", error)
         }
     }
 
@@ -179,7 +181,10 @@ class AppTest {
         instrumentation.runOnMainSync {
             app.mix.replaceWith(io.github.thekaveman12.moodist.data.SoundCatalog.sounds.associate { it.id to 0.3f }, undoable = false, play = true)
         }
-        waitUntil("all sounds loaded") { app.loadingSounds.value.isEmpty() && audio.isMusicActive }
+        // A slow emulator needs a while to open 84 decoders.
+        val started = SystemClock.elapsedRealtime()
+        waitUntil("all sounds loaded", 60_000) { app.loadingSounds.value.isEmpty() && audio.isMusicActive }
+        Log.i("MoodistTest", "84 sounds loaded in ${SystemClock.elapsedRealtime() - started} ms")
         Thread.sleep(3_000)
         assertTrue("Every sound should still be selected", app.mix.state.value.mix.size == 84)
     }
