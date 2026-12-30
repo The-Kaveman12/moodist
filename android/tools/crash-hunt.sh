@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 APP=io.github.thekaveman12.moodist
+for a in app-debug.apk app-debug-androidTest.apk; do adb install -r "$(find "$1" -name $a)" >/dev/null; done
 adb logcat -c; adb logcat -b all > logcat.txt 2>&1 &
+adb shell dumpsys SurfaceFlinger >/dev/null
 T=$APP.AppTest
-# Right after boot and a fresh install, several times over: that's when the app process died.
-for i in 1 2 3 4 5 6 7 8; do
-  adb uninstall $APP >/dev/null 2>&1; adb uninstall $APP.test >/dev/null 2>&1
-  for a in app-debug.apk app-debug-androidTest.apk; do adb install -r "$(find "$1" -name $a)" >/dev/null; done
+for i in 1 2 3 4 5 6; do
+  # Every other round, keep the machine busy.
+  if [ $((i % 2)) = 0 ]; then for n in 1 2 3; do timeout 60 sh -c 'while :; do :; done' & done; fi
   timeout 300 adb shell am instrument -w -e class $T#tappingASoundPlaysItUntilPaused $APP.test/androidx.test.runner.AndroidJUnitRunner > out.txt 2>&1
-  echo "ROUND fresh $i: $(grep -E '^OK|Tests run|crashed|Error:' out.txt | head -4 | cut -c1-250 | tr '\n' ' ')"
+  r=$(grep -E '^OK|Tests run|crashed|Error:' out.txt | head -4 | cut -c1-250 | tr '\n' ' '); echo "ROUND $i: $r"
+  if echo "$r" | grep -q crashed; then
+    echo "CRASHES"; adb shell dumpsys activity exit-info $APP | head -40; cat out.txt | head -20
+    grep -E 'FATAL EXCEPTION|am_crash|am_anr|am_proc_died|am_kill|Fatal signal' logcat.txt | grep -iE "moodist|FATAL" | tail -12 | cut -c1-400
+    grep -A40 -E 'FATAL EXCEPTION|\*\*\* \*\*\* \*\*\*' logcat.txt | grep -E 'AndroidRuntime|DEBUG' | head -60 | cut -c1-230
+    echo "ENDCRASHES"
+  fi
 done
-sleep 2
-echo "CRASHES"
-grep -nE 'FATAL EXCEPTION|Fatal signal|am_crash|am_anr|am_proc_died.*moodist|am_kill.*moodist|Killing .*moodist|ForegroundServiceDid|tombstone' logcat.txt | grep -vE 'force stop|stop io' | head -20 | cut -c1-260
-grep -E 'AndroidRuntime|DEBUG  *:|libc  *: Fatal' logcat.txt | head -70 | cut -c1-220
-echo "ENDCRASHES"
