@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.thekaveman12.moodist.data.Note
+import io.github.thekaveman12.moodist.ui.Help
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -265,6 +266,31 @@ class AppTest {
             assertTrue("$panel didn't close", closed)
             compose.mainClock.autoAdvance = true
         }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun questionMarksExplainFeatures() {
+        val problems = mutableListOf<String>()
+        fun check(help: Help, where: String) {
+            compose.onNodeWithContentDescription("What is ${help.title}?").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(help.text).assertIsDisplayed()
+            problems += layoutProblems("$where help for ${help.title}")
+            screenshot("help-$where-${help.name.lowercase()}")
+            instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            waitUntil("${help.title} help closes") { compose.onAllNodes(hasText(help.text)).fetchSemanticsNodes().isEmpty() }
+        }
+        compose.onNodeWithContentDescription("Menu").performClick()
+        for (help in Help.entries) {
+            compose.onNodeWithContentDescription("What is ${help.title}?").performScrollTo()
+            check(help, "menu")
+        }
+        // The menu stays open under the explanation.
+        compose.onNodeWithText("Pomodoro").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Pomodoro timer").assertIsDisplayed()
+        check(Help.Pomodoro, "panel")
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 

@@ -246,6 +246,7 @@ fun ToneSheet(kind: ToneKind, app: AppContainer, ui: UiState) {
         if (kind == ToneKind.Binaural) "Binaural beat" else "Isochronic tone",
         ui::close,
         if (kind == ToneKind.Binaural) "A slightly different tone in each ear. Use headphones." else "One tone that pulses on and off.",
+        help = if (kind == ToneKind.Binaural) Help.Binaural else Help.Isochronic,
     ) {
         Picker(tonePresets, preset, { it.name }, { preset = it }, "Choose a preset")
         if (preset.baseHz == null) {

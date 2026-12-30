@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +55,14 @@ private fun MenuItems(app: AppContainer, ui: UiState, close: () -> Unit) {
     val radio by app.radio.state.collectAsStateWithLifecycle()
 
     @Composable
-    fun item(icon: Int, label: String, active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem(
+    fun item(
+        icon: Int,
+        label: String,
+        active: Boolean = false,
+        enabled: Boolean = true,
+        help: Help? = null,
+        onClick: () -> Unit,
+    ) = DropdownMenuItem(
         text = { Text(label, style = Mood.small, color = if (enabled) Mood.colors.foreground else Mood.colors.subtler) },
         onClick = {
             close()
@@ -62,14 +71,17 @@ private fun MenuItems(app: AppContainer, ui: UiState, close: () -> Unit) {
         modifier = Modifier.heightIn(min = 44.dp),
         leadingIcon = { MoodIcon(icon, null, size = 17.dp, tint = if (enabled) Mood.colors.foreground else Mood.colors.subtler) },
         trailingIcon = {
-            if (active) Box(Modifier.size(6.dp).background(Mood.colors.inverted, CircleShape).semantics { contentDescription = "On" })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (active) Box(Modifier.size(6.dp).background(Mood.colors.inverted, CircleShape).semantics { contentDescription = "On" })
+                if (help != null) HelpButton(help)
+            }
         },
         enabled = enabled,
     )
 
     @Composable
-    fun sheet(icon: Int, label: String, kind: SheetKind, active: Boolean = false, enabled: Boolean = true) =
-        item(icon, label, active, enabled) { ui.open(kind) }
+    fun sheet(icon: Int, label: String, kind: SheetKind, active: Boolean = false, enabled: Boolean = true, help: Help? = null) =
+        item(icon, label, active, enabled, help) { ui.open(kind) }
 
     @Composable
     fun divider() = HorizontalDivider(color = Mood.colors.border)
@@ -80,14 +92,14 @@ private fun MenuItems(app: AppContainer, ui: UiState, close: () -> Unit) {
     sheet(R.drawable.ic_moon, "Sleep timer", SheetKind.SleepTimer, active = sleepTimer != null)
     divider()
     sheet(R.drawable.ic_timer, "Countdown timer", SheetKind.Countdown, active = timers.countdown.clock.running)
-    sheet(R.drawable.ic_pomodoro, "Pomodoro", SheetKind.Pomodoro, active = timers.pomodoro.clock.running)
-    sheet(R.drawable.ic_clock_up, "Flowmodoro", SheetKind.Flowmodoro, active = timers.flow.clock.running)
+    sheet(R.drawable.ic_pomodoro, "Pomodoro", SheetKind.Pomodoro, active = timers.pomodoro.clock.running, help = Help.Pomodoro)
+    sheet(R.drawable.ic_clock_up, "Flowmodoro", SheetKind.Flowmodoro, active = timers.flow.clock.running, help = Help.Flowmodoro)
     sheet(R.drawable.ic_notes, "Notepad", SheetKind.Notepad, active = note.text.isNotEmpty())
     sheet(R.drawable.ic_task, "Todo checklist", SheetKind.Todo)
     sheet(R.drawable.ic_flower, "Breathing exercise", SheetKind.Breathing)
     divider()
-    sheet(R.drawable.ic_headphones, "Binaural beats", SheetKind.Binaural, active = ToneKind.Binaural in tones)
-    sheet(R.drawable.ic_swell, "Isochronic tones", SheetKind.Isochronic, active = ToneKind.Isochronic in tones)
+    sheet(R.drawable.ic_headphones, "Binaural beats", SheetKind.Binaural, active = ToneKind.Binaural in tones, help = Help.Binaural)
+    sheet(R.drawable.ic_swell, "Isochronic tones", SheetKind.Isochronic, active = ToneKind.Isochronic in tones, help = Help.Isochronic)
     sheet(R.drawable.ic_music, "Lofi music", SheetKind.Lofi)
     sheet(R.drawable.ic_radio_tower, "Music radio", SheetKind.Radio, active = radio.wanted)
     divider()

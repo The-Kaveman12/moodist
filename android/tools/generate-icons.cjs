@@ -40,7 +40,7 @@ const iconSets = [
     settings: 'IoSettingsSharp', share: 'IoShareSocialSharp',
     moon: 'IoMoonSharp', code: 'LuCodeXml', sun: 'LuSun', theme_dark: 'LuMoon', theme_system: 'LuSmartphone',
     task: 'MdTaskAlt', copy: 'LuCopy', download: 'LuDownload', chevron_down: 'LuChevronDown',
-    external: 'LuExternalLink', arrow_up: 'BiUpArrowAlt', info: 'LuInfo',
+    external: 'LuExternalLink', arrow_up: 'BiUpArrowAlt', info: 'LuInfo', help: 'TbProgressHelp',
   },
 ];
 

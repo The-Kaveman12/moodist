@@ -74,6 +74,7 @@ fun Sheet(
     onClose: () -> Unit,
     description: String? = null,
     scrollable: Boolean = true,
+    help: Help? = null,
     actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -95,7 +96,10 @@ fun Sheet(
                 .navigationBarsPadding(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = Mood.sheetTitle)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = Mood.sheetTitle)
+                    if (help != null) HelpButton(help)
+                }
                 actions()
             }
             if (description != null) {

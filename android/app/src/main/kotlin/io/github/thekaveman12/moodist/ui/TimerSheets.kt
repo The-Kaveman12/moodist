@@ -135,6 +135,7 @@ fun PomodoroSheet(app: AppContainer, ui: UiState) {
     Sheet(
         "Pomodoro timer",
         ui::close,
+        help = Help.Pomodoro,
         actions = { SmallIconButton(R.drawable.ic_settings, "Change times", { ui.open(SheetKind.PomodoroTimes) }) },
     ) {
         Tabs(pomodoroTabs, pomodoro.tab, timers::selectPomodoroTab)
@@ -193,6 +194,7 @@ fun FlowmodoroSheet(app: AppContainer, ui: UiState) {
     Sheet(
         "Flowmodoro timer",
         ui::close,
+        help = Help.Flowmodoro,
         actions = { SmallIconButton(R.drawable.ic_settings, "Change break length", { ui.open(SheetKind.FlowBreak) }) },
     ) {
         Tabs(listOf(FlowTab.Flowmodoro to "Flowmodoro", FlowTab.Break to "Break"), flow.tab, timers::selectFlowTab)
