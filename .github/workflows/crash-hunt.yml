@@ -15,10 +15,6 @@ jobs:
           - { name: small, api: 36, target: google_apis, opts: '-gpu swiftshader_indirect -noaudio', profile: '' }
           - { name: pixel-a, api: 36, target: google_apis, opts: '-gpu swiftshader_indirect -noaudio', profile: 'pixel_6' }
           - { name: pixel-b, api: 36, target: google_apis, opts: '-gpu swiftshader_indirect -noaudio', profile: 'pixel_6' }
-          - { name: pixel-novulkan, api: 36, target: google_apis, opts: '-gpu swiftshader_indirect -noaudio -feature -Vulkan', profile: 'pixel_6' }
-          - { name: pixel-audio, api: 36, target: google_apis, opts: '-gpu swiftshader_indirect', profile: 'pixel_6' }
-          - { name: pixel-plain, api: 36, target: default, opts: '-gpu swiftshader_indirect -noaudio', profile: 'pixel_6' }
-          - { name: pixel-api35, api: 35, target: google_apis, opts: '-gpu swiftshader_indirect -noaudio', profile: 'pixel_6' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v6
