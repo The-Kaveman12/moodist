@@ -28,7 +28,7 @@ The original web app is still in this repository, and you can use it at [moodist
 
 ### Install
 
-You need Android 8.0 or later and about 110 MB of space.
+You need Android 8.0 or later and about 60 MB of space.
 
 1. Download an APK from [Releases](https://github.com/The-Kaveman12/moodist/releases). `arm64-v8a` suits almost every current phone, and `universal` works on all of them.
 2. Open it, and allow installs from your browser if Android asks.
