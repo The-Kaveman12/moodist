@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: swangle, api: 36, target: google_apis, opts: '-gpu swangle_indirect -noaudio', profile: 'pixel_6' }
-          - { name: swangle2, api: 36, target: google_apis, opts: '-gpu swangle -noaudio', profile: 'pixel_6' }
-          - { name: lavapipe, api: 36, target: google_apis, opts: '-gpu lavapipe -noaudio', profile: 'pixel_6' }
-          - { name: software, api: 36, target: google_apis, opts: '-gpu software -noaudio', profile: 'pixel_6' }
+          - { name: sw-a, api: 36, target: google_apis, opts: '-gpu swangle_indirect -noaudio', profile: 'pixel_6' }
+          - { name: sw-b, api: 36, target: google_apis, opts: '-gpu swangle_indirect -noaudio', profile: 'pixel_6' }
+          - { name: lava-a, api: 36, target: google_apis, opts: '-gpu lavapipe -noaudio', profile: 'pixel_6' }
+          - { name: lava-b, api: 36, target: google_apis, opts: '-gpu lavapipe -noaudio', profile: 'pixel_6' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v6

@@ -213,6 +213,8 @@ class AppTest {
 
     @Test
     fun aCountdownRingsAndResets() {
+        // One may be left from an earlier run.
+        compose.activity.getSystemService(NotificationManager::class.java).cancel(100)
         instrumentation.runOnMainSync { app.timers.startCountdown(1_500) }
         waitUntil("alarm notification") {
             compose.activity.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == 100 }
