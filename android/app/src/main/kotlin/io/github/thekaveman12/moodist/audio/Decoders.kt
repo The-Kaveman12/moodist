@@ -107,13 +107,14 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            val batching = softwareMp3Decoder()
+            val mime = format.getString(MediaFormat.KEY_MIME)!!
+            val batching = if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG) softwareMp3Decoder() else null
             if (batching != null) {
                 created = batching
                 framesPerInput = FRAMES_PER_INPUT
                 format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_FRAME_BYTES * (FRAMES_PER_INPUT + 1))
             } else {
-                created = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+                created = MediaCodec.createDecoderByType(mime)
             }
             created.configure(format, null, null, 0)
             created.start()

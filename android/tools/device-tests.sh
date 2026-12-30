@@ -21,6 +21,7 @@ kill $LOGCAT 2>/dev/null
 if ! timeout 30 adb shell true >/dev/null 2>&1; then
   echo "!!! the emulator is gone"
   grep -E 'TestRunner: (started|finished)' results/logcat.txt | tail -6
+  grep MoodistTest results/logcat.txt | tail -5
   grep -E ' (E|F) |lowmemorykiller|lmkd|Watchdog|died|codec' results/logcat.txt | tail -80 | cut -c1-220
   exit 1
 fi

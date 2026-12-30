@@ -78,6 +78,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: false
           script: bash android/tools/device-tests.sh apks
+      - name: Look for an emulator crash
+        if: failure()
+        run: sudo dmesg | grep -iE 'emulator|qemu|segfault|oom|trap|general protection' | tail -20; free -m
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.thekaveman12.moodist"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,7 +55,7 @@ android {
 
     androidResources {
         // Sounds are read straight out of the APK, so they must be stored uncompressed.
-        noCompress += listOf("mp3", "wav")
+        noCompress += listOf("mp3", "opus", "wav")
     }
 
     // One APK per processor type, plus one for all of them. Only the small native libraries differ.
@@ -89,11 +89,15 @@ kotlin {
     }
 }
 
-/** Packages the web app's sounds, minus the files the native app has no use for. */
+/** Packages the smaller Opus copies in `sounds`, and the web app's own files where there is no copy. */
 abstract class CopySounds : DefaultTask() {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sounds: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val compressed: DirectoryProperty
 
     @get:OutputDirectory
     abstract val output: DirectoryProperty
@@ -103,10 +107,13 @@ abstract class CopySounds : DefaultTask() {
 
     @TaskAction
     fun copy() {
+        val copies = compressed.get().asFile
         files.sync {
+            from(copies) { into("sounds") }
             from(sounds) {
                 // Tones are synthesized, and the media session doesn't need a silent track.
                 exclude("binaural/**", "silence.wav")
+                exclude { copies.resolve(it.path.substringBeforeLast('.') + ".opus").isFile }
                 into("sounds")
             }
             into(output)
@@ -118,6 +125,7 @@ androidComponents {
     onVariants { variant ->
         val task = tasks.register<CopySounds>("copy${variant.name.replaceFirstChar(Char::uppercase)}Sounds") {
             sounds.set(rootProject.layout.projectDirectory.dir("../public/sounds"))
+            compressed.set(rootProject.layout.projectDirectory.dir("sounds"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, CopySounds::output)
     }

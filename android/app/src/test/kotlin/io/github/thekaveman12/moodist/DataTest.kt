@@ -19,7 +19,9 @@ class DataTest {
     fun `the catalog has 84 distinct sounds that exist`() {
         assertEquals(84, SoundCatalog.sounds.size)
         assertEquals(84, ids.size)
-        for (sound in SoundCatalog.sounds) assertTrue(sound.asset, File("../../public/${sound.asset}").isFile)
+        for (sound in SoundCatalog.sounds) {
+            assertTrue(sound.asset, File("../../public/${sound.asset}").isFile || File("../${sound.asset}").isFile)
+        }
     }
 
     @Test

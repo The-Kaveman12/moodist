@@ -2,7 +2,7 @@
 
 A native Android version of Moodist, written in Kotlin with Jetpack Compose. It has no web view and works offline, except for the radio and links.
 
-It needs Android 8.0 or later. The sounds come from `../public/sounds` and are packaged at build time, so they exist only once in the repository.
+It needs Android 8.0 or later. `sounds` holds Opus copies (64 kbps) of the web app's MP3s, which cut the APK to about half its size. The few files without a copy come from `../public/sounds` at build time. After adding or changing a sound, run `tools/encode-sounds.sh`.
 
 ## Build
 
