@@ -276,7 +276,8 @@ class AppTest {
             compose.onNodeWithContentDescription("What is ${help.title}?").performClick()
             compose.waitForIdle()
             compose.onNodeWithText(help.text).assertIsDisplayed()
-            problems += layoutProblems("$where help for ${help.title}")
+            // The menu behind it may be scrolled, with rows cut off at its edge.
+            problems += layoutProblems(where).filter { help.title in it || help.text in it }
             screenshot("help-$where-${help.name.lowercase()}")
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             waitUntil("${help.title} help closes") { compose.onAllNodes(hasText(help.text)).fetchSemanticsNodes().isEmpty() }
