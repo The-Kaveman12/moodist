@@ -127,26 +127,18 @@ class AppTest {
 
     @Test
     fun tappingASoundPlaysItUntilPaused() {
-        Log.i("MoodistTest", "step 1")
         screenshot("home")
-        Log.i("MoodistTest", "step 2")
         compose.onNodeWithTag("sounds").performScrollToNode(hasTestTag("sound-river"))
         compose.onNodeWithTag("sound-river").performClick()
-        Log.i("MoodistTest", "step 3")
         waitUntil("sound output") { audio.isMusicActive }
-        Log.i("MoodistTest", "step 4")
         waitUntil("notification") {
             compose.activity.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == 1 }
         }
-        Log.i("MoodistTest", "step 5")
         compose.onNodeWithTag("sounds").performScrollToNode(hasTestTag("sound-campfire"))
         compose.onNodeWithTag("sound-campfire").performClick()
-        Log.i("MoodistTest", "step 6")
         waitUntil("both sounds loaded") { app.loadingSounds.value.isEmpty() }
-        Log.i("MoodistTest", "step 7")
         screenshot("playing")
         assertEquals("River, Campfire", app.playback.nowPlaying.value.title)
-        Log.i("MoodistTest", "step 8")
         instrumentation.runOnMainSync { app.playback.pauseAll() }
         waitUntil("silence") { !audio.isMusicActive }
         instrumentation.runOnMainSync { app.playback.resumeAll() }

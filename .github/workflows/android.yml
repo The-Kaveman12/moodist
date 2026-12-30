@@ -53,7 +53,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 36]
+        include:
+          - { api: 26, gpu: swiftshader_indirect }
+          # The emulator's older software renderer (swiftshader) crashes the whole emulator on this app's screens.
+          - { api: 36, gpu: lavapipe }
     steps:
       - uses: actions/checkout@v6
         with:
@@ -75,12 +78,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: false
           script: bash android/tools/device-tests.sh apks
-      - name: Look for an emulator crash
-        if: failure()
-        run: sudo dmesg | grep -iE 'emulator|qemu|segfault|oom|trap|general protection' | tail -20; free -m
       - uses: actions/upload-artifact@v4
         if: always()
         with:
