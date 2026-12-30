@@ -1,33 +1,61 @@
 <div align="center">
   <img src="/assets/banner.png" alt="Moodist Logo Banner" />
-  <h2>Moodist 🌲</h2>
-  <p>Ambient sounds for focus and calm.</p>
-  <a href="https://moodist.mvze.net">Visit <strong>Moodist</strong></a> | <a href="https://buymeacoffee.com/remvze">Buy Me a Coffee</a>
-  <br/><br/>
-  <div>
-    <a href="https://gitviews.com/">
-      <img src="https://gitviews.com/repo/remvze/moodist.svg" alt="Repo Views" />
-    </a>
-  </div>
+  <h2>Moodist for Android 🌲</h2>
+  <p>Ambient sounds for focus and calm, as a native Android app.</p>
+  <a href="https://github.com/The-Kaveman12/moodist/releases"><strong>Download the APK</strong></a> | <a href="https://github.com/The-Kaveman12/moodist/tree/android-native/android">Android source</a> | <a href="https://github.com/remvze/moodist">Original project</a>
 </div>
 
 ---
 
-## Features
+This is an unofficial fork of [Moodist](https://github.com/remvze/moodist) by [remvze](https://github.com/remvze). It adds a native Android port, written in Kotlin with Jetpack Compose. There is no web view: the app has its own audio engine and packages every sound, so it works offline except for the radio and links.
 
-- 84 curated ambient sounds you can layer into custom soundscapes.
-- Smooth fade transitions on play/stop and sleep timer shutdown.
-- Shareable mixes via URL with one-click import.
-- Presets to save, rename, delete, and instantly reapply mixes.
-- Built-in binaural beat and isochronic tone generators.
-- Built-in breathing exercise, Pomodoro, countdown, todo, and notepad tools.
-- Installable PWA with offline caching.
-- Open-source and self-hostable with Docker.
-- And much more!
+The original web app is still in this repository, and you can use it at [moodist.mvze.net](https://moodist.mvze.net).
 
-## Self-Hosting
+> [!NOTE]
+> The Android app is an early preview. It has been tested on emulators, but not yet on a physical phone.
 
-### 1. Run with Docker
+## Android App
+
+### Features
+
+- 84 ambient sounds that you can layer, each with its own volume.
+- Background playback with media controls in the notification.
+- Saved mixes, and sharing through the same links as the web app.
+- Binaural beats, isochronic tones and internet radio.
+- Sleep timer, countdown, Pomodoro and Flowmodoro. The timers ring even when the app is closed.
+- Notepad, todo checklist and breathing exercise.
+- Light and dark themes.
+
+### Install
+
+You need Android 8.0 or later and about 110 MB of space.
+
+1. Download an APK from [Releases](https://github.com/The-Kaveman12/moodist/releases). `arm64-v8a` suits almost every current phone, and `universal` works on all of them.
+2. Open it, and allow installs from your browser if Android asks.
+
+Preview builds are signed with temporary keys. To install a newer one, uninstall the old one first, which deletes your saved mixes and notes.
+
+### Battery Use
+
+All sounds are mixed into a single audio track, and with the screen off the app works in short bursts so that the processor can rest in between. With five sounds playing and the screen off, this cut CPU use from 10.3% to 1.65% on an Android 14 emulator. Battery drain on a real phone hasn't been measured.
+
+### Build
+
+```bash
+git clone -b android-native https://github.com/The-Kaveman12/moodist.git
+cd moodist/android
+./gradlew assembleRelease
+```
+
+The [Android README](https://github.com/The-Kaveman12/moodist/blob/android-native/android/README.md) covers signing, code structure and the differences from the web app.
+
+## Web App
+
+The rest of this page is about the original web app.
+
+### Self-Hosting
+
+#### 1. Run with Docker
 
 ```bash
 docker run -d \
@@ -36,13 +64,13 @@ docker run -d \
   ghcr.io/remvze/moodist:latest
 ```
 
-The open:
+Then open:
 
 ```
 http://localhost:8080
 ```
 
-### 2. Run with Docker Compose
+#### 2. Run with Docker Compose
 
 A `docker-compose.yml` is included at the project root.
 
@@ -60,13 +88,11 @@ http://localhost:8080
 
 ## Contributing
 
-Please check [CONTRIBUTING.md](CONTRIBUTING.md) file.
+For the web app, see [CONTRIBUTING.md](CONTRIBUTING.md) and the [original project](https://github.com/remvze/moodist).
 
 ## Support Moodist
 
-Please give a star if you liked this project.
-
-You can also [Buy Me a Coffee](https://buymeacoffee.com/remvze) to help me maintain Moodist.
+Moodist is made by remvze. To support it, star the [original project](https://github.com/remvze/moodist) or [buy remvze a coffee](https://buymeacoffee.com/remvze).
 
 ## License
 
