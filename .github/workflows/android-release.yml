@@ -1,0 +1,27 @@
+name: Android release
+on:
+  push:
+    branches: [android-native]
+    paths: [android/RELEASE_NOTES.md]
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOODIST_KEYSTORE_BASE64 }}
+          MOODIST_KEYSTORE_PASSWORD: ${{ secrets.MOODIST_KEYSTORE_PASSWORD }}
+        run: android/tools/signed-build.sh out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(sed -n 1p android/RELEASE_NOTES.md)
+          TITLE=$(sed -n 2p android/RELEASE_NOTES.md)
+          tail -n +3 android/RELEASE_NOTES.md > notes.md
+          gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --prerelease --title "$TITLE" --notes-file notes.md

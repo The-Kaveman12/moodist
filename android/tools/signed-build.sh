@@ -2,8 +2,8 @@
 # Builds release APKs signed with the permanent key. Android only installs updates that are signed with the same key.
 # Needs KEYSTORE_BASE64 and MOODIST_KEYSTORE_PASSWORD. Usage: tools/signed-build.sh <output folder> [version code]
 set -euo pipefail
-cd "$(dirname "$0")/.."
 OUT=$(realpath -m "$1")
+cd "$(dirname "$0")/.."
 : "${KEYSTORE_BASE64:?The secret MOODIST_KEYSTORE_BASE64 is missing}" "${MOODIST_KEYSTORE_PASSWORD:?The secret MOODIST_KEYSTORE_PASSWORD is missing}"
 if [ -n "${2:-}" ]; then sed -i "s/versionCode = .*/versionCode = $2/" app/build.gradle.kts; fi
 export MOODIST_KEYSTORE=$(mktemp) MOODIST_KEY_ALIAS=moodist MOODIST_KEY_PASSWORD=$MOODIST_KEYSTORE_PASSWORD

@@ -20,6 +20,10 @@ Without a keystore, the release build is signed with your machine's debug key. A
 
 Every push to `android-native` is built, tested on Android 8 and 16, and measured by `.github/workflows/android.yml`. The APK is attached to the run.
 
+## Release
+
+Raise `versionCode`, then change `RELEASE_NOTES.md`: its first line is the tag, its second the title, and the rest the notes. Pushing it to `android-native` publishes a pre-release through `.github/workflows/android-release.yml`, signed with the key in the repository secrets `MOODIST_KEYSTORE_BASE64` and `MOODIST_KEYSTORE_PASSWORD` (alias `moodist`). Updates install only if they're signed with that same key, so keep a private backup of it.
+
 ## Structure
 
 | Folder | What it does |
