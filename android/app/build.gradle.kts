@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.thekaveman12.moodist"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -56,6 +56,14 @@ android {
     androidResources {
         // Sounds are read straight out of the APK, so they must be stored uncompressed.
         noCompress += listOf("mp3", "wav")
+    }
+
+    // One APK per processor type, plus one for all of them. Only the small native libraries differ.
+    splits.abi {
+        isEnable = providers.gradleProperty("splitAbis").isPresent
+        reset()
+        include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        isUniversalApk = true
     }
 
     packaging {

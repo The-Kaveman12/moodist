@@ -10,6 +10,7 @@ Open this folder in Android Studio, or run:
 
 ```bash
 ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
+./gradlew assembleRelease -PsplitAbis   # one APK per processor type, plus a universal one
 ./gradlew testDebugUnitTest lintDebug
 ```
 
