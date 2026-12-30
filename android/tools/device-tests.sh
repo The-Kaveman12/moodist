@@ -27,8 +27,4 @@ if ! timeout 30 adb shell true >/dev/null 2>&1; then
 fi
 grep -E 'FATAL EXCEPTION|MoodistTest|ANR in' -A 25 results/logcat.txt | head -120
 adb pull /sdcard/Android/data/$APP/files/screenshots results/screenshots >/dev/null 2>&1
-for n in help-menu-binaural help-panel-pomodoro; do # TEMPORARY
-  python3 -m pip install -q pillow >/dev/null 2>&1 || python3 -m pip install -q --break-system-packages pillow >/dev/null 2>&1
-  python3 -c "from PIL import Image;im=Image.open('results/screenshots/$n.png').convert('RGB');im.thumbnail((540,1200));im.save('/tmp/$n.jpg',quality=70)" && echo "IMG $n" && base64 -w 180 /tmp/$n.jpg | sed 's/^/B64 /'
-done
 grep -q '^OK (' results/tests.txt
