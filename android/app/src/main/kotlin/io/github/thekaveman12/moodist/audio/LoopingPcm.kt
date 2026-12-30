@@ -36,7 +36,7 @@ interface PcmLoop : Closeable {
 /**
  * Loops a file without a gap.
  *
- * MP3 and Opus encoders pad the ends with silence, by up to a whole packet, and Android versions differ in how much of it they remove.
+ * MP3 encoders pad both ends with silence, and Android versions differ in how much of it they remove.
  * This drops near-silence at the ends and crossfades the end into the start, so the seam is inaudible
  * either way. With [seamless], the file is already a perfect loop and is repeated untouched.
  *
@@ -219,7 +219,7 @@ class StreamedLoop(private val decoder: PcmDecoder, seamless: Boolean, private v
 
     private companion object {
         const val CHUNK_FRAMES = 1152
-        const val MAX_TRIM_MS = 200
+        const val MAX_TRIM_MS = 60
         const val FADE_MS = 20
         const val QUIET = 16
     }

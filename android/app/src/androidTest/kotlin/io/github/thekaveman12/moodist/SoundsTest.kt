@@ -3,7 +3,7 @@ package io.github.thekaveman12.moodist
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.thekaveman12.moodist.audio.CodecDecoder
+import io.github.thekaveman12.moodist.audio.openDecoder
 import io.github.thekaveman12.moodist.audio.openLoop
 import io.github.thekaveman12.moodist.data.SoundCatalog
 import kotlin.math.abs
@@ -19,7 +19,7 @@ class SoundsTest {
     @Test
     fun decodersKeepEveryFrame() {
         val problems = SoundCatalog.sounds.filter { !it.asset.endsWith(".wav") }.mapNotNull { sound ->
-            CodecDecoder(assets.openFd(sound.asset)).use { decoder ->
+            openDecoder(assets, sound.asset).use { decoder ->
                 val out = ShortArray(4096 * decoder.channels)
                 fun countPass(): Long {
                     var frames = 0L
@@ -34,9 +34,7 @@ class SoundsTest {
                 val second = countPass()
                 val expected = decoder.estimatedFrames
                 val slack = 8 * 1152L
-                // An Opus decoder may drop its 80 ms warm-up again after a rewind.
-                val rewindSlack = if (sound.asset.endsWith(".opus")) 3_840 else 1_152
-                if (abs(first - expected) > slack || abs(second - first) > rewindSlack) "${sound.id}: $first then $second, expected $expected" else null
+                if (abs(first - expected) > slack || abs(second - first) > 1152) "${sound.id}: $first then $second, expected $expected" else null
             }
         }
         problems.forEach { Log.e("MoodistTest", it) }

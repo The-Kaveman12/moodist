@@ -4,7 +4,6 @@ import android.content.res.AssetFileDescriptor
 import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.MediaCodec
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
 import java.io.FileInputStream
@@ -13,13 +12,22 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import java.nio.channels.FileChannel
-import kotlin.math.max
 import kotlin.math.min
 
 fun openLoop(assets: AssetManager, path: String, memory: LoopMemory? = null): PcmLoop =
     // WAV files are read from memory-mapped storage as they are, so keeping them would gain nothing.
     if (path.endsWith(".wav")) StreamedLoop(WavDecoder(assets.openFd(path)), seamless = true)
-    else StreamedLoop(CodecDecoder(assets.openFd(path)), seamless = false, memory)
+    else StreamedLoop(openDecoder(assets, path), seamless = false, memory)
+
+fun openDecoder(assets: AssetManager, path: String): CodecDecoder {
+    val file = assets.openFd(path)
+    return CodecDecoder(if (path.endsWith(".opus")) OggOpusSource(file.map()) else ExtractorSource(file))
+}
+
+/** The APK's sounds are stored uncompressed, so the system can map them into memory. */
+private fun AssetFileDescriptor.map(): ByteBuffer = use {
+    FileInputStream(it.fileDescriptor).channel.map(FileChannel.MapMode.READ_ONLY, it.startOffset, it.length)
+}
 
 /** Reads 16-bit PCM straight from the APK, which the system maps into memory. */
 class WavDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
@@ -28,9 +36,7 @@ class WavDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
     private val samples: ShortBuffer
 
     init {
-        val bytes: ByteBuffer = descriptor.use {
-            FileInputStream(it.fileDescriptor).channel.map(FileChannel.MapMode.READ_ONLY, it.startOffset, it.length)
-        }.order(ByteOrder.LITTLE_ENDIAN)
+        val bytes: ByteBuffer = descriptor.map().order(ByteOrder.LITTLE_ENDIAN)
         var rate = 0
         var channelCount = 0
         var data: ByteBuffer? = null
@@ -80,14 +86,16 @@ class WavDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
 }
 
 /** Decodes a compressed file with the platform's codec. */
-class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
-    private val extractor = MediaExtractor()
+class CodecDecoder(private val source: PacketSource) : PcmDecoder {
     private val codec: MediaCodec
     private val info = MediaCodec.BufferInfo()
     private var framesPerInput = 1
     private var inputEnded = false
     private var outputEnded = false
     private var outputIndex = -1
+
+    /** Later samples are the encoder's padding. */
+    private var framesLeft = Long.MAX_VALUE
     private var output: ShortBuffer? = null
 
     override var sampleRate = 0
@@ -100,12 +108,7 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
     init {
         var created: MediaCodec? = null
         try {
-            descriptor.use { extractor.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            val track = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: throw IOException("No audio track")
-            extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
+            val format = source.format
             format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             val mime = format.getString(MediaFormat.KEY_MIME)!!
             val batching = if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG) softwareMp3Decoder() else null
@@ -123,12 +126,15 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
             channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             // The first output tells the real format.
             nextOutput()
-            if (format.containsKey(MediaFormat.KEY_DURATION)) {
+            if (source.exactFrames > 0) {
+                estimatedFrames = source.exactFrames
+                framesLeft = source.exactFrames
+            } else if (format.containsKey(MediaFormat.KEY_DURATION)) {
                 estimatedFrames = format.getLong(MediaFormat.KEY_DURATION) * sampleRate / 1_000_000
             }
         } catch (error: Exception) {
             created?.release()
-            extractor.release()
+            source.close()
             throw error
         }
     }
@@ -137,8 +143,10 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
         while (true) {
             val samples = output
             if (samples != null && samples.remaining() >= channels) {
-                val frames = min(maxFrames, samples.remaining() / channels)
+                if (framesLeft == 0L) return -1
+                val frames = min(min(maxFrames, samples.remaining() / channels).toLong(), framesLeft).toInt()
                 samples.get(out, 0, frames * channels)
+                framesLeft -= frames
                 if (samples.remaining() < channels) releaseOutput()
                 return frames
             }
@@ -184,18 +192,17 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
             val index = codec.dequeueInputBuffer(0)
             if (index < 0) return
             val buffer = codec.getInputBuffer(index)!!
-            val time = max(0, extractor.sampleTime)
+            val time = source.timeUs
             var size = 0
             var frames = 0
             while (frames < framesPerInput && (frames == 0 || buffer.capacity() - size >= MAX_FRAME_BYTES)) {
-                val read = extractor.readSampleData(buffer, size)
+                val read = source.read(buffer, size)
                 if (read < 0) {
                     inputEnded = true
                     break
                 }
                 size += read
                 frames++
-                extractor.advance()
             }
             codec.queueInputBuffer(index, 0, size, time, if (inputEnded) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
         }
@@ -220,14 +227,15 @@ class CodecDecoder(descriptor: AssetFileDescriptor) : PcmDecoder {
     override fun rewind() {
         releaseOutput()
         codec.flush()
-        extractor.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+        source.rewind()
+        if (source.exactFrames > 0) framesLeft = source.exactFrames
         inputEnded = false
         outputEnded = false
     }
 
     override fun close() {
         codec.release()
-        extractor.release()
+        source.close()
     }
 
     private companion object {
